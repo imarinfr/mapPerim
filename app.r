@@ -22,8 +22,9 @@ source("modules/gridgen.r", local = TRUE)
 source("modules/patients.r", local = TRUE)
 source("modules/bs.r", local = TRUE)
 source("modules/sap.r", local = TRUE)
-source("modules/supra.r", local = TRUE)
-source("modules/thresh.r", local = TRUE)
+source("modules/circle.r", local = TRUE)
+source("modules/map.r", local = TRUE)
+source("modules/depth.r", local = TRUE)
 source("modules/report.r", local = TRUE)
 source("modules/utils.r", local = TRUE)
 
@@ -54,10 +55,11 @@ ui <- dashboardPage(
     actionButton("settingsbtn", label = "Settings", icon = icon("cog"), width = "90%"),
     actionButton("gridgenbtn", label = "Grid Generator", icon = icon("border-none"), width = "90%"),
     actionButton("patientsbtn", label = "Patients", icon = icon("user"), width = "90%", disabled = TRUE),
-    actionButton("bsbtn", label = "Map Blind Spot", icon = icon("circle"), width = "90%"),
+    actionButton("bsbtn", label = "Search Blind Spot", icon = icon("circle"), width = "90%"),
     actionButton("sapbtn", label = "Static Automated Perimetry", icon = icon("sad-cry"), width = "90%"),
-    actionButton("suprabtn", label = "Adaptive Suprathr Perimetry", icon = icon("braille"), width = "90%"),
-    actionButton("thresbtn", label = "Adaptive Threshold Perimetry", icon = icon("gitter"), width = "90%"),
+    actionButton("circlebtn", label = "Scotoma Circle Perimetry", icon = icon("spinner"), width = "90%"),
+    actionButton("mapbtn", label = "Scotoma Mapping Perimetry", icon = icon("braille"), width = "90%"),
+    actionButton("depthbtn", label = "Scotoma Depth Perimetry", icon = icon("gitter"), width = "90%"),
     actionButton("reportbtn", label = "Reports", icon = icon("file-alt"), width = "90%")
   ),
   dashboardBody(
@@ -72,16 +74,18 @@ server <- function(input, output, session) {
   patientsPage <- renderUI({patientsUI("patients")})
   bsPage <- renderUI({bsUI("bs")})
   sapPage <- renderUI({sapUI("sap")})
-  supraPage <- renderUI({supraUI("supra")})
-  threshPage <- renderUI({threshUI("thresh")})
+  circlePage <- renderUI({circleUI("circle")})
+  mapPage <- renderUI({mapUI("map")})
+  depthPage <- renderUI({depthUI("depth")})
   reportPage <- renderUI({reportUI("report")})
   callModule(settings, "settings")
   callModule(gridgen, "gridgen")
   callModule(patients, "patients")
   callModule(bs, "bs")
   callModule(sap, "sap")
-  callModule(supra, "supra")
-  callModule(thresh, "thresh")
+  callModule(circle, "circle")
+  callModule(map, "map")
+  callModule(depth, "depth")
   callModule(report, "report")
   # init page
   browsePage <- "patientsPage"
@@ -103,10 +107,11 @@ server <- function(input, output, session) {
     if(opiInitialized()) disableAll()
     else {
       enableAll()
-      if(browsePage == "blindspotPage") disable("blindspot")
+      if(browsePage == "bsPage") disable("bsbtn")
       if(browsePage == "sapPage") disable("sapbtn")
-      if(browsePage == "threshPage") disable("thresbtn")
-      if(browsePage == "supraPage") disable("suprabtn")
+      if(browsePage == "circlePage") disable("circlebtn")
+      if(browsePage == "mapPage") disable("mapbtn")
+      if(browsePage == "depthPage") disable("depthbtn")
     }
   }) %>% bindEvent(opiInitialized(), ignoreInit = TRUE)
   # go to settings page
@@ -114,56 +119,63 @@ server <- function(input, output, session) {
     browsePage <<- "settingsPage"
     output$tab <<- settingsPage
     disable("settingsbtn")
-    lapply(c("gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "thresbtn", "suprabtn", "reportbtn"), enable)
+    lapply(c("gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)
   }) %>% bindEvent(input$settingsbtn)
   # go to grid generation page
   observe({
     browsePage <<- "gridgenPage"
     output$tab <<- gridgenPage
     disable("gridgenbtn")
-    lapply(c("settingsbtn", "patientsbtn", "bsbtn", "sapbtn", "thresbtn", "suprabtn", "reportbtn"), enable)
+    lapply(c("settingsbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)
   }) %>% bindEvent(input$gridgenbtn)
   # go to patients page
   observe({
     browsePage <<- "patientsPage"
     output$tab <<- patientsPage
     disable("patientsbtn")
-    lapply(c("settingsbtn", "gridgenbtn", "bsbtn", "sapbtn", "thresbtn", "suprabtn", "reportbtn"), enable)
+    lapply(c("settingsbtn", "gridgenbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)
   }) %>% bindEvent(input$patientsbtn)
   # go to sap page
   observe({
     browsePage <<- "bsPage"
     output$tab <<- bsPage
     disable("bsbtn")
-    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "sapbtn", "thresbtn", "suprabtn", "reportbtn"), enable)
+    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)
   }) %>% bindEvent(input$bsbtn)
   # go to sap page
   observe({
     browsePage <<- "sapPage"
     output$tab <<- sapPage
     disable("sapbtn")
-    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "thresbtn", "suprabtn", "reportbtn"), enable)
+    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)
   }) %>% bindEvent(input$sapbtn)
-  # go to the adaptive threshold page
+  # go to circle perimetry
   observe({
-    browsePage <<- "threshPage"
-    output$tab <<- threshPage
-    disable("thresbtn")
-    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "suprabtn", "reportbtn"), enable)
-  }) %>% bindEvent(input$thresbtn)
-  # go to the adaptive suprathreshold page
+    browsePage <<- "circlePage"
+    output$tab <<- circlePage
+    disable("circlebtn")
+    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "mapbtn", "depthbtn", "reportbtn"), enable)
+  }) %>% bindEvent(input$circlebtn)
+  # go to the adaptive scotoma mapping page
   observe({
-    browsePage <<- "supraPage"
-    output$tab <<- supraPage
-    disable("suprabtn")
-    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "thresbtn", "reportbtn"), enable)
-  }) %>% bindEvent(input$suprabtn)
+    browsePage <<- "mapPage"
+    output$tab <<- mapPage
+    disable("mapbtn")
+    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "depthbtn", "reportbtn"), enable)
+  }) %>% bindEvent(input$mapbtn)
+  # go to the adaptive depth page
+  observe({
+    browsePage <<- "depthPage"
+    output$tab <<- depthPage
+    disable("depthbtn")
+    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "reportbtn"), enable)
+  }) %>% bindEvent(input$depthbtn)
   # go to reports page
   observe({
     browsePage <<- "reportPage"
     output$tab <<- reportPage
     disable("reportbtn")
-    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "thresbtn", "suprabtn"), enable)
+    lapply(c("settingsbtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn"), enable)
   }) %>% bindEvent(input$reportbtn)
   # close OPI server
   onSessionEnded(function() ShinySender$push(title = "CMD", message = "opiClose"))

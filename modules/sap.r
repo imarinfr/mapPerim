@@ -43,14 +43,7 @@ sapUI <- function(id) {
     ),
     fluidRow(br(),
       column(8, plotOutput(ns("plotres"))),
-      column(4,
-        htmlOutput(ns("textres")),
-        textInput(ns("comments"), label = "Comments", width = "100%")
-      )
-    ),
-    fluidRow(
-      column(4, disabled(actionButton(ns("save"), label = "Save", width = "100%"))),
-      column(4, disabled(actionButton(ns("cancel"), label = "Cancel", width = "100%")))
+      column(4, htmlOutput(ns("textres")))
     )
   )
 }
@@ -60,27 +53,28 @@ sap <- function(input, output, session) {
   # parameters for OPI
   opiParams <- NULL
   # results
-  msg <- reactiveVal("Press Start OPI to start testing")
+  msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
   runParams <- reactiveVal(list(eye = NA, prl = NA, onh = NA))
   running <- FALSE
+  finished <- reactiveVal(FALSE)
   state <- NA
   runType <- NULL
   trialType <- NULL
   lastTrialType <- NULL
-  foveadb <- NULL
+  foveadb <- reactiveVal(NA)
   res <- NULL
-  locs <- NULL
+  locs <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
   #########
   # Outputs
   #########
   output$patient <- renderUI(parsePatientOutput(patient()))
-  output$initInfo <- renderUI(parseRunParams(runParams()))
+  output$initInfo <- renderUI(parseRunParams(patient(), runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(resPlot(resTrial(), locs, runParams()$eye, foveadb, patient()))
-  output$textres <- renderUI(renderResult(resTrial(), res, nrow(locs)))
+  output$plotres <- renderPlot(resPlot(resTrial(), locs(), runParams()$eye, foveadb(), patient()))
+  output$textres <- renderUI(renderResult(resTrial(), res, nrow(locs())))
   ##############
   # main control
   ##############
@@ -93,7 +87,7 @@ sap <- function(input, output, session) {
       success <- runStep(trialType)
       lastTrialType <<- trialType
       state <<- "read"
-    } else if(state == "read") { # read results
+    } else { # read results
       getTrialResults(trialType)
       state <<- "run"
     }
@@ -102,11 +96,11 @@ sap <- function(input, output, session) {
   observe({
     running <<- !running
     if(running) {
-      tp <<- tp + as.numeric(difftime(Sys.time(), tp0, units = "secs"))
+      if(runType != "F") tp <<- tp + as.numeric(difftime(Sys.time(), tp0, units = "secs"))
       updateActionButton(session, "pause", label = "Pause")
       msg("Continuing test ...")
     } else {
-      tp0 <<- Sys.time()
+      if(runType != "F") tp0 <<- Sys.time()
       updateActionButton(session, "pause", label = "Continue")
       msg("Test paused. Press 'Continue' to restart the test")
     }
@@ -193,7 +187,6 @@ sap <- function(input, output, session) {
       ShinySender$push(title = "CMD", message = "opiClose")
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       opiInitialized(FALSE)
-      enableElements(c("machine", "init"))
       msg(errortxt(msgtxt$message))
     }
     removeModal()
@@ -212,13 +205,7 @@ sap <- function(input, output, session) {
   }) %>% bindEvent(input$close, ignoreInit = TRUE)
   # test fovea
   observe({
-    if(appParams$machine == "Compass")
-      statement <- paste("opiSetBackground 0 1", input$tracking)
-    else
-      statement <- "opiSetBackground"
-    ShinySender$push(title = "opiStatement", message = statement)
-    while(ShinyReceiver$empty()) Sys.sleep(0.1)
-    msgtxt <- ShinyReceiver$pop()
+    msgtxt <- setBackground(appParams$machine, 0, 0, 1, input$tracking)
     if(msgtxt$title == "OK") {
       showModal(modalDialog(
         title = "Start testing the fovea",
@@ -240,31 +227,19 @@ sap <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       disableRunElements()
       enableElements(c("pause", "stop"))
-      msg("Running luminance perimetry at the fovea")
+      msg(paste("Running", input$algorithm, "algorithm at the fovea for eye", runParams()$eye))
       runType <<- "F"
       initRunVariables(runType)
       running <<- TRUE
     } else {
       msg(errortxt(msgtxt$message))
-      if(appParams$machine == "Compass")
-        statement <- paste("opiSetBackground", input$xfix, input$target, input$tracking)
-      else
-        statement <- "opiSetBackground"
-      ShinySender$push(title = "opiStatement", message = statement)
-      while(ShinyReceiver$empty()) Sys.sleep(0.1)
-      msgtxt <- ShinyReceiver$pop()
+      msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
     }
     removeModal()
     Sys.sleep(0.5)
   }) %>% bindEvent(input$foveaOK, ignoreInit = TRUE)
   observe({
-    if(appParams$machine == "Compass")
-      statement <- paste("opiSetBackground", input$xfix, input$target, input$tracking)
-    else
-      statement <- "opiSetBackground"
-    ShinySender$push(title = "opiStatement", message = statement)
-    while(ShinyReceiver$empty()) Sys.sleep(0.1)
-    msgtxt <- ShinyReceiver$pop()
+    msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
     if(msgtxt$title != "OK") {
       msg(errortxt(msgtxt$message))
     }
@@ -274,13 +249,7 @@ sap <- function(input, output, session) {
   }) %>% bindEvent(input$foveaCancel, ignoreInit = TRUE)
   # start test
   observe({
-    if(appParams$machine == "Compass")
-      statement <- paste("opiSetBackground", input$xfix, input$target, input$tracking)
-    else
-      statement <- "opiSetBackground"
-    ShinySender$push(title = "opiStatement", message = statement)
-    while(ShinyReceiver$empty()) Sys.sleep(0.1)
-    msgtxt <- ShinyReceiver$pop()
+    msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
     if(msgtxt$title == "OK") {
       showModal(modalDialog(
         title = paste("Start the", input$algorithm, "perimetry for eye", runParams()$eye),
@@ -301,7 +270,7 @@ sap <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       disableRunElements()
       enableElements(c("pause", "stop"))
-      msg(paste("Running", input$algorithm, "perimetry for eye", runParams()$eye))
+      msg(paste("Running", input$algorithm, "algorithm for eye", runParams()$eye))
       runType <<- "N"
       initRunVariables(runType)
       running <<- TRUE
@@ -309,22 +278,38 @@ sap <- function(input, output, session) {
     removeModal()
     Sys.sleep(0.5)
   }) %>% bindEvent(input$runOK, ignoreInit = TRUE)
-  # save test once finished
-  observe({ # save and allow to run a fresh test
+  # When test finishes
+  observe({
+    req(finished())
+    if(state == "read") { # read results
+      getTrialResults(trialType)
+      state <<- "run"
+    }
+    msg("Finished")
+    running <<- FALSE
+    finished(FALSE)
+    resTrial(NULL)
+    # If the test has been completed, not only tested at the fovea, then save results
+    if(any(res$type == "N")) {
+      showModal(modalDialog(
+        textInput(ns("comments"), "Comments", value = input$comments),
+        title = "The test finished successfully", "Press save to continue",
+        footer = tagList(actionButton(ns("save"), "Save"))
+      ))
+    }
+    enableRunElements()
+    disableElements(c("pause", "stop"))
+    # signal to the patient that the test has finished by changing the fixation target
+    signalEndOfTest(appParams$machine)
+    msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
+  }) %>% bindEvent(finished(), ignoreInit = TRUE)
+  # save results
+  observe({
     saveResults()
-    updateTextInput(session, "comments", value = "")
-    disableElements(c("save", "cancel"))
-    enableRunElements()
-    msg("Results have been saved")
     newReports(TRUE)
+    msg("Results have been saved")
+    removeModal()
   }) %>% bindEvent(input$save, ignoreInit = TRUE)
-  # cancel save once the test has finished
-  observe({ # do not save and allow to run a fresh test
-    updateTextInput(session, "comments", value = "")
-    disableElements(c("save", "cancel"))
-    enableRunElements()
-    msg(errortxt("Results have not been saved"))
-  }) %>% bindEvent(input$cancel, ignoreInit = TRUE)
   ##################
   # Control routines
   ##################
@@ -345,12 +330,12 @@ sap <- function(input, output, session) {
       ShinySender$push(title = "opiStatement", message = "opiTestStepRun")
     }
     if(type == "FP") {
-      pars <- falsePositivePars(locs, runParams()$eye)
+      pars <- falsePositivePars(locs(), runParams()$eye)
       statement <- paste("opiTestCatchTrial", pars$loc, pars$x, pars$y, pars$db)
       ShinySender$push(title = "opiStatement", message = statement)
     }
     if(type == "FN") {
-      pars <- falseNegativePars(locs, res, runParams()$eye)
+      pars <- falseNegativePars(locs(), res, runParams()$eye)
       if(!is.null(pars)) {
         statement <- paste("opiTestCatchTrial", pars$loc, pars$x, pars$y, pars$db)
         ShinySender$push(title = "opiStatement", message = statement)
@@ -359,51 +344,45 @@ sap <- function(input, output, session) {
   }
   # get results from the trial and return if done
   getTrialResults <- function(type) {
-    done <- FALSE
-    resTrial(readResults(type))
+    readResults(type)
     if(!is.null(resTrial())) {
-      if(type == "F") done <- resTrial()$done
-      if(type == "N") done <- all(locs$done)
-      if(done) finish()
+      if(type == "F" && resTrial()$done) {
+        finished(TRUE)
+        running <<- FALSE
+      }
+      if(type == "N" && all(locs()$done)) {
+        finished(TRUE)
+        running <<- FALSE
+      }
     }
   }
   # read results
   readResults <- function(type) {
     resReceived <- NULL
     # update times
-    tt <<- tt + as.numeric(difftime(Sys.time(), tt0, units = "secs"))
-    tt0 <<- Sys.time()
+    if(type != "F") {
+      tt <<- tt + as.numeric(difftime(Sys.time(), tt0, units = "secs"))
+      tt0 <<- Sys.time()
+    }
     # check if all good
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
+    print(msgtxt)
     if(msgtxt$title == "OK") {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 12)
-        resReceived <- parseResults(received, type)
+        resReceived <- parseResults(received, type, tt, tp)
       else msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived)) {
         res <<- rbind(res, resReceived)
         if(type == "F") # update results
-          foveadb <<- resReceived$th
+          foveadb(resReceived$th)
         else if(type == "N")
           updateLocations(resReceived)
       }
     } else if(msgtxt$title != "FN") msg(errortxt(msgtxt$message))
-    return(resReceived)
-  }
-  # check if finished
-  finish <- function() {
-    resTrial(NULL)
-    running <<- FALSE
-    state <<- "run"
-    if(runType == "F")
-      msg("Test finished at fovea")
-    else
-      msg("Test finished")
-    enableElements(c("fovea", "run"))
-    disableElements(c("pause", "stop"))
-    if(sum(res$type == "N") > 0) enableElements(c("save", "cancel"))
+    resTrial(resReceived)
   }
   ##########
   # Routines
@@ -412,56 +391,31 @@ sap <- function(input, output, session) {
     resTrial(NA) # to force refresh
     resTrial(NULL)
     state <<- "run"
+    finished(FALSE)
     # reset time counters
-    tp0 <<- tt <<- tp <<- 0
-    tt0 <<- Sys.time()
+    if(type != "F") {
+      tp0 <<- tt <<- tp <<- 0
+      tt0 <<- Sys.time()
+    }
     if(type == "A" || type == "F") {
-      foveadb <<- NULL
       # remove all results at the fovea
       res <<- res[res$type != "F",]
     }
     if(type == "A" || type == "N") {
-      locs <<- grids[[input$grid]]$locs
-      if(!is.na(runParams()$eye) & runParams()$eye == "L") locs$x <<- -locs$x
-      locs$th <<- NA
-      locs$done <<- FALSE
+      ll <- grids[[input$grid]]$locs
+      if(!is.na(runParams()$eye) & runParams()$eye == "L") ll$x <<- -ll$x
+      ll$th <- NA
+      ll$done <- FALSE
+      locs(ll)
       # remove all results but those at the fovea
       res <<- res[res$type == "F",]
     }
   }
-  parseInitResults <- function(received) {
-    prl <- data.frame(x = as.numeric(received[1]), y = as.numeric(received[2]))
-    onh <- data.frame(x = as.numeric(received[3]), y = as.numeric(received[4]))
-    eye <- ifelse(onh$x >= 0, "R", "L")
-    if(eye == "L") {
-      prl$x <- -prl$x
-      onh$x <- -onh$x
-    }
-    return(list(eye = eye, prl = prl, onh = onh))
-  }
-  parseResults <- function(received, type) {
-    loc <- as.numeric(received[1])
-    x <- as.numeric(received[2])
-    y <- as.numeric(received[3])
-    level <- as.numeric(received[4])
-    seen <- as.logical(received[5])
-    time <- as.numeric(received[6])
-    done <- as.logical(received[7])
-    th <- as.numeric(received[8])
-    if(th < appParams$maxStim) th <- appParams$maxStim
-    th <- ifelse(th == appParams$maxStim && done && !seen, -2, th)
-    trackEvents <- ifelse(appParams$machine == "Compass", as.numeric(received[9]), NA)
-    motorFails <- ifelse(appParams$machine == "Compass", as.numeric(received[10]), NA)
-    pupild <- ifelse(appParams$machine == "Compass", as.numeric(received[11]), NA)
-    onset <- received[12]
-    return(data.frame(loc = loc, x = x, y = y, level = level, type = type,
-                      seen = seen, time = time, done = done,
-                      trackEvents = trackEvents, motorFails = motorFails,
-                      pupild = pupild, th = th, tt = tt, tp = tp, onset = onset))
-  }
   updateLocations <- function(resReceived) {
-    locs$th[resReceived$loc] <<- resReceived$th
-    locs$done[resReceived$loc] <<- resReceived$done
+    ll <- locs()
+    ll$th[resReceived$loc] <- resReceived$th
+    ll$done[resReceived$loc] <- resReceived$done
+    locs(ll)
   }
   saveResults <- function() {
     systime  <- Sys.time()
@@ -474,15 +428,17 @@ sap <- function(input, output, session) {
     # save log first
     fnamelog <- paste0("results/logs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
-    write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs[,c("x", "y", "w", "th")], file = fnamelocs, row.names = FALSE)
-    # then save the processed test
+    fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
+    ll <- locs()
     dat <- prepareToSave(patient(), appParams, input$algorithm, input$grid, runParams(),
-                         input$tracking, tdate, ttime, input$comments, res, foveadb, locs)
+                         input$tracking, tdate, ttime, input$comments, res, foveadb(), ll)
     # if file exist, append result
     if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
-    # save test for the patient
+    # save test results for the patient and generate pdf
+    write.csv(res, file = fnamelog, row.names = FALSE)
+    write.csv(ll[,c("x", "y", "w", "th")], file = fnamelocs, row.names = FALSE)
     write.csv(dat, file = fname, row.names = FALSE)
+    savePDF(fnamePdf, tail(dat, 1), ll, res)
   }
 }

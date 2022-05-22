@@ -112,10 +112,7 @@ testStep <- function(states, settings) {
   done <- settings$stopf(states[[loc]])
   level <- tail(sr$state$stimuli, 1)
   # wait times
-  if(sr$resp$seen) {
-    isi <- round(runif(1, 200, 500)) # TODO
-    Sys.sleep(isi / 1000)
-  }
+  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000)  # TODO
   return(list(states = states, # updated states
               settings = settings, # updated settings
               res = list(loc = loc, x = settings$x[loc], y = settings$y[loc], level = level,
@@ -131,10 +128,7 @@ testCatchTrial <- function(settings, pars) {
   onset <- format(Sys.time(), "%H:%M:%OS3")
   res <- opiPresent(stim)
   # wait times
-  if(res$seen) {
-    isi <- round(runif(1, 200, 500)) # TODO
-    Sys.sleep(isi / 1000)
-  }
+  if(res$seen) Sys.sleep(runif(1, 500, 1000) / 1000)  # TODO
   return(list(loc = pars$loc, x = stim$x, y = stim$y, level = pars$db,
               seen = res$seen, time = res$time, done = FALSE, th = pars$db,
               trackEvents = ifelse(settings$machine == "Compass", sr$resp$num_track_events, NA),
@@ -148,7 +142,7 @@ fourTwo.final2 <- function(state) {
   if(!is.na(state$stairResult)) return(state$stairResult)
   if(length(unique(state$responses)) < 2) return(state$startingEstimate)
   # average the last seen and the last not seen
-  return((tail(state$stimuli[state$responses], 1) + tail(state$stimuli[!state$responses]) / 2))
+  return((tail(state$stimuli[state$responses], 1) + tail(state$stimuli[!state$responses], 1) / 2))
 }
 # Full Threshold final function. Same as for Staircase
 FT.final2 <- function(state) {

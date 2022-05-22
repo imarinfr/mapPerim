@@ -64,7 +64,7 @@ report <- function(input, output, session) {
     tdate <- format(as.Date(record()$date), "%Y%m%d")
     ttime <- gsub(":", "", record()$time)
     fname <- paste0("results/pdfs/", paste(record()$id, tdate, ttime, sep = "_"), ".pdf")
-    savePDF(fname, record(), locs(), res(), eye, foveadb)
+    savePDF(fname, record(), locs(), res())
     txt <- "The report has been generated as a PDF file and saved in"
     txt <- paste(txt, substr(fname, 4, nchar(fname)))
     showModal(modalDialog(title = "Report generated", txt, easyClose = TRUE))

@@ -10,6 +10,33 @@ errorMessage <- function(txt) {
     HTML(paste0("<span style = 'color:red'>", txt, "</span>")),
     easyClose = TRUE))
 }
+# error message
+infoMessage <- function(txt) {
+  showModal(modalDialog(
+    title = HTML("<span style = 'color:black'>Information Message</span>"),
+    HTML(paste0("<span style = 'color:black'>", txt, "</span>")),
+    easyClose = TRUE))
+}
+
+# set background
+setBackground <- function(machine, x, y, target, tracking) {
+  if(machine == "Compass")
+    statement <- paste("opiSetBackground", x, y,
+                       ifelse(target == "Point", 0, 1),
+                       ifelse(tracking == "Off", 0, 1))
+  else
+    statement <- "opiSetBackground"
+  ShinySender$push(title = "opiStatement", message = statement)
+  while(ShinyReceiver$empty()) Sys.sleep(0.1)
+  return(ShinyReceiver$pop())
+}
+# signal end of test to patient
+signalEndOfTest <- function(machine) {
+  msgtxt <- setBackground(machine, 0, 0, 0, 0)
+  Sys.sleep(0.25)
+  msgtxt <- setBackground(machine, 0, 0, 1, 0)
+  Sys.sleep(0.25)
+}
 # template of the plot to show
 templatePlot <- function(locs, eye, expf = 1.05, lty = 1, lwd = 1,
                          bg = "white", ps = 9, linCol = "lightgray",
@@ -69,10 +96,10 @@ secsToMins <- function(secs) {
 #####################
 # disable all buttons
 disableAll <- function()
-  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "staticbtn", "suprabtn", "thresbtn", "reportbtn"), disable)
+  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), disable)
 # enable all buttons
 enableAll <- function()
-  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "staticbtn", "suprabtn", "thresbtn", "reportbtn"), enable)
+  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)
 ######################
 # Routines for gridgen
 ######################
@@ -247,11 +274,217 @@ getPatientAge <- function(dob, date) {
   if(length(idx) > 0) age[idx]  <- age[idx] - 1
   return(age)
 }
-################################
-# Routines for perimetry testing
-################################
+##########################################
+# Routines for server-client communication
+##########################################
+parseInitResults <- function(received) {
+  prl <- data.frame(x = as.numeric(received[1]), y = as.numeric(received[2]))
+  onh <- data.frame(x = as.numeric(received[3]), y = as.numeric(received[4]))
+  eye <- ifelse(onh$x >= 0, "R", "L")
+  if(eye == "L") {
+    prl$x <- -prl$x
+    onh$x <- -onh$x
+  }
+  return(list(eye = eye, prl = prl, onh = onh))
+}
+parsePatientOutput <- function(patient) {
+  if(is.na(patient$id)) txt <- errortxt("Please select a patient first")
+  else {
+    txt <- paste0("<strong>Patient ID:</strong> ", patient$id, "</br>")
+    txt <- paste0(txt, " <strong>Name:</strong> ",  patient$name, " ", patient$surname, "</br>")
+    txt <- paste0(txt, " <strong>Age:</strong> ", patient$age, "</br>")
+    txt <- paste0(txt, " <strong>Gender:</strong> ", patient$gender, "</br>")
+    txt <- paste0(txt, "<strong>Type:</strong> ", patient$type)
+  }
+  return(HTML(txt))
+}
+parseRunParams <- function(patient, runParams) {
+  if(is.na(runParams$eye)) txt <- ""
+  else {
+    if(runParams$eye == "R") {
+      txt <- paste0("<strong>Eye:</strong> Right. ")
+      txt <- paste0(txt, " <strong>Blind spot:</strong> (",  round(patient$odbscx, 1), ", ", round(patient$odbscy, 1), ")</br>")
+      txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), "). ")
+      txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")")
+    } else {
+      txt <- paste0("<strong>Eye:</strong> Left. ")
+      txt <- paste0(txt, " <strong>Blind spot:</strong> (",  round(patient$osbscx, 1), ", ", round(patient$osbscy, 1), ")</br>")
+      txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), "). ")
+      txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")")
+    }
+  }
+  return(HTML(txt))
+}
+#########################################
+# Routines for blind-spot search and test
+#########################################
+parseBsResults <- function(received, tt, tp) {
+  x <- as.numeric(received[1])
+  y <- as.numeric(received[2])
+  seen <- as.logical(received[3])
+  time <- as.numeric(received[4])
+  done <- as.logical(received[5])
+  trackEvents <- ifelse(appParams$machine == "Compass", as.numeric(received[6]), NA)
+  motorFails <- ifelse(appParams$machine == "Compass", as.numeric(received[7]), NA)
+  pupild <- ifelse(appParams$machine == "Compass", as.numeric(received[8]), NA)
+  onset <- received[9]
+  return(data.frame(x = x, y = y, seen = seen, time = time, done = done,
+                    trackEvents = trackEvents, motorFails = motorFails,
+                    pupild = pupild, tt = tt, tp = tp, onset = onset))
+}
+bsPlot <- function(res, patient, eye, xstep1, ystep1) {
+  ptcex <- 1
+  if(is.na(eye)) eye <- "R" # default, but once initialized, then the correct eye will be used
+  if(eye == "R") {
+    bscx <- patient$odbscx
+    bscy <- patient$odbscy
+  } else {
+    bscx <- -patient$osbscx
+    bscy <- patient$osbscy
+  }
+  templateBsPlot(eye)
+  points(bscx, bscy, pch = 21, cex = 3 * ptcex, col = "gray75", bg = "gray75")
+  if(!is.null(res)) {
+    # show current result
+    if(eye == "L") res$x <- -res$x
+    points(res$x[res$seen], res$y[res$seen], pch = 21, cex = ptcex, col = "black", bg = "white")
+    points(res$x[!res$seen], res$y[!res$seen], pch = 21, cex = ptcex, col = "black", bg = "black")
+  } else points(ifelse(eye == "R", xstep1, -xstep1), ystep1, pch = 4, cex = ptcex, col = "gray25")
+}
+# template of the plot to show
+templateBsPlot <- function(eye, expf = 1.05, lty = 1, lwd = 1,
+                         bg = "white", ps = 9, linCol = "lightgray",
+                         new = FALSE) {
+  rad <- 1.5
+  par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
+  if(eye == "R") xlim <- c(-5, 30)
+  else xlim <- c(-30, 5)
+  ylim <- c(-20, 15)
+  r <- 30
+  plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
+       axes = FALSE, ann = FALSE, bty = "n")
+  lines(c(xlim[1], -rad), c(0, 0), col = linCol, lty = lty, lwd = lwd)
+  lines(c(rad, xlim[2]), c(0, 0), col = linCol, lty = lty, lwd = lwd)
+  lines(c(0, 0), c(ylim[1], -rad), col = linCol, lty = lty, lwd = lwd)
+  lines(c(0, 0), c(rad, ylim[2]), col = linCol, lty = lty, lwd = lwd)
+  text(expf * xlim[1], 0, xlim[1], adj = c(1, 0.5), col = linCol)
+  text(expf * xlim[2], 0, xlim[2], adj = c(0, 0.5), col = linCol)
+  text(0, expf * ylim[1], ylim[1], adj = c(0.5, 1), col = linCol)
+  text(0, expf * ylim[2], ylim[2], adj = c(0.5, 0), col = linCol)
+  draw.circle(0, 0, rad, border = linCol, lwd = lwd)
+  l <- 10
+  ang <- seq(0, 2 * pi, length.out = 100)
+  while(l <= r) {
+    x <- sapply(ang, function(a) l * cos(a))
+    y <- sapply(ang, function(a) l * sin(a))
+    y[x < xlim[1] | x > xlim[2]] <- NA
+    x[x < xlim[1] | x > xlim[2]] <- NA
+    x[y < ylim[1] | y > ylim[2]] <- NA
+    y[y < ylim[1] | y > ylim[2]] <- NA
+    lines(x, y, col = linCol, lty = lty, lwd = lwd)
+    l <- l + 10
+  }
+}
+renderBsResult <- function(trialRes, res) {
+  if(is.null(trialRes)) {
+    seentxt <- x <- y <- time <- ""
+  } else {
+    x <- trialRes$x
+    y <- trialRes$y
+    time <- trialRes$time
+    seen <- trialRes$seen
+    seentxt <- paste("Stimulus")
+    if(seen) {
+      seentxt <- paste(seentxt, "<strong>seen</strong>", "in", time, "ms")
+    } else
+      seentxt <- paste(seentxt, "<strong>not seen</strong>")
+  }
+  if(is.null(res)) {
+    rtsd <- rtm <- ""
+    npres <- nseen <- fp <- fpt <- fpp <- fn <- fnt <- fnp <- 0
+    tttxt <- tptxt <- "00:00"
+  } else {
+    npres <- length(res$seen)
+    nseen <- sum(res$seen)
+    # compute response time SD and mean
+    rt <- res$time[res$seen == TRUE]
+    if(length(rt) > 1) { # can only calculate SD if there are more than 2 response times available
+      rtm  <- round(mean(rt))
+      rtsd <- round(sd(rt))
+    } else rtsd <- rtm <- ""
+    # calculate test time and pause time
+    tttxt <- secsToMins(res$tt[length(res$tt)])  
+    tptxt <- secsToMins(res$tp[length(res$tp)])
+  }
+  if(x != "") x <- paste(x, "degrees")
+  if(y != "") y <- paste(y, "degrees")
+  if(rtm != "") rtm <- paste(rtm, "ms")
+  if(rtsd != "") rtsd <- paste(rtsd, "ms")
+  # get state text
+  txt <- paste("<strong>Stimulus x:</strong>", x, "<br/>")
+  txt <- paste(txt, "<strong>Stimulus y:</strong>", y, "<br/>")
+  txt <- paste0(txt, seentxt, "<br/><br/>")
+  # Response Times
+  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
+  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
+  # Progress
+  txt <- paste(txt, "<strong>Seen:</strong>", nseen, "<br/>")
+  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/><br/>")
+  # test time and pause time
+  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
+  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<br/>")
+  return(HTML(txt))
+}
+enableBsRunElements <- function()
+  enableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall"))
+disableBsRunElements <- function()
+  disableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall", "save"))
+computeBsLocation <- function(res) {
+  res <- res[,c("x", "y", "seen")]
+  # find reversals
+  resx <- res[c(0, cumsum(abs(diff(res$seen)))) <= 5,]
+  resy <- res[c(0, cumsum(abs(diff(res$seen)))) > 5,]
+  resx <- resx[order(resx$x),]
+  resy <- resy[order(resy$y),]
+  left <- resx$x[which(diff(resx$seen) == -1)]
+  right <- resx$x[which(diff(resx$seen) == 1) + 1]
+  bottom <- resy$y[which(diff(resy$seen) == -1)]
+  top <- resy$y[which(diff(resy$seen) == 1) + 1]
+  return(list(x = (left + right) / 2, y = (bottom + top) / 2))
+}
+popupResults <- function(seen) {
+  if(sum(seen) == 0)
+    infoMessage(paste("Blind spot test successful: no seen trials out of", length(seen)))
+  else
+    errorMessage(paste("Blind spot test failed:", sum(seen), "out of", length(seen), "trials seen"))
+}
+##########################
+# Routines for sap testing
+##########################
+parseResults <- function(received, type, tt, tp) {
+  loc <- as.numeric(received[1])
+  x <- as.numeric(received[2])
+  y <- as.numeric(received[3])
+  level <- as.numeric(received[4])
+  seen <- as.logical(received[5])
+  time <- as.numeric(received[6])
+  done <- as.logical(received[7])
+  th <- as.numeric(received[8])
+  if(th < appParams$maxStim) th <- appParams$maxStim
+  th <- ifelse(th == appParams$maxStim && done && !seen, -2, th)
+  trackEvents <- ifelse(appParams$machine == "Compass", as.numeric(received[9]), NA)
+  motorFails <- ifelse(appParams$machine == "Compass", as.numeric(received[10]), NA)
+  pupild <- ifelse(appParams$machine == "Compass", as.numeric(received[11]), NA)
+  onset <- received[12]
+  return(data.frame(loc = loc, x = x, y = y, level = level, type = type,
+                    seen = seen, time = time, done = done,
+                    trackEvents = trackEvents, motorFails = motorFails,
+                    pupild = pupild, th = th, tt = tt, tp = tp, onset = onset))
+}
 resPlot <- function(res, locs, eye, foveadb, patient) {
   if(is.null(locs)) return(NULL)
+  ptcex <- 0.5
   alpha <- "CC"
   bglum <- 0.25
   if(is.na(eye)) eye <- "R" # default, but once initialized, then the correct eye will be used
@@ -273,12 +506,10 @@ resPlot <- function(res, locs, eye, foveadb, patient) {
   cols[1] <- "#FFFFFF"
   cols <- paste0(cols, alpha)
   fovcol <- paste0("#FFFFFF", alpha)
-  ptcex <- 0.5
   if(!is.null(res)) {
     # show current result
     if(res$type == "F") {
       col <- fovcol
-      foveadb <- NA
       cex <- 0
     } else {
       if(eye == "L") res$x <- -res$x
@@ -324,31 +555,9 @@ falseNegativePars <- function(locs, res, eye) {
 enableElements <- function(ids) lapply(ids, enable)
 disableElements <- function(ids) lapply(ids, disable)
 enableRunElements <- function()
-  enableElements(c("close", "fovea", "run", "eye", "grid", "perimetry", "algorithm", "xfix", "target", "tracking"))
+  enableElements(c("close", "fovea", "run", "grid", "perimetry", "algorithm", "xfix", "target", "tracking"))
 disableRunElements <- function()
-  disableElements(c("close", "fovea", "run", "eye", "grid", "perimetry", "algorithm", "xfix", "target", "tracking", "save", "cancel"))
-# patient's information to show: id, name, surname, age, gender
-parsePatientOutput <- function(patient) {
-  if(is.na(patient$id)) txt <- errortxt("Please select a patient first")
-  else {
-    txt <- paste0("<strong>Patient ID:</strong> ", patient$id, "</br>")
-    txt <- paste0(txt, " <strong>Name:</strong> ",  patient$name, " ", patient$surname, "</br>")
-    txt <- paste0(txt, " <strong>Age:</strong> ", patient$age, "</br>")
-    txt <- paste0(txt, " <strong>Gender:</strong> ", patient$gender, "</br>")
-    txt <- paste0(txt, "<strong>Type:</strong> ", patient$type)
-  }
-  return(HTML(txt))
-}
-parseRunParams <- function(runParams) {
-  if(is.na(runParams$eye)) txt <- ""
-  else {
-    txt <- paste0("<strong>Eye:</strong> ", ifelse(runParams$eye == "R", "Right", "Left") , "</br>")
-    txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), "). ")
-    txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")")
-  }
-  return(HTML(txt))
-}
-
+  disableElements(c("close", "fovea", "run", "grid", "perimetry", "algorithm", "xfix", "target", "tracking", "save", "cancel"))
 # prepare test results to show next to the plot
 renderResult <- function(trialRes, res, npoints) {
   if(is.null(trialRes)) {
@@ -468,11 +677,11 @@ prepareToSave <- function(patient, appParams, algorithm, grid, runParams, tracki
 # Routines for report
 #####################
 # show plot
-showPlot <- function(locs, eye, foveadb, record, ps = 9, new = FALSE) {
+showPlot <- function(locs, record, foveadb, ps = 9, new = FALSE) {
   if(is.null(locs)) return(NULL)
-  bsx <- record$bscx
-  bsy <- record$bscy
-  templatePlot(locs = locs, eye = eye, bsx = bsx, bsy = bsy, ps = ps, new = new)
+  bsx <- as.numeric(record$bscx)
+  bsy <- as.numeric(record$bscy)
+  templatePlot(locs = locs, eye = record$eye, bsx = bsx, bsy = bsy, ps = ps, new = new)
   alpha <- "AA"
   # unfinished symbols are presented in gray, finished symbols in black
   cols <- brewer.pal(8, "Dark2")[1:max(locs$w, na.rm = TRUE)]
@@ -581,7 +790,7 @@ generateReport <- function(record, res, npoints) {
   return(txt)
 }
 # generate pdf report
-savePDF <- function(fname, record, locs, res, eye, foveadb) {
+savePDF <- function(fname, record, locs, res) {
   # width and height in inches
   width  <- 6
   height <- 2.5
@@ -589,7 +798,7 @@ savePDF <- function(fname, record, locs, res, eye, foveadb) {
   scrlist <- mountlayout()
   # plot
   screen(scrlist$plot)
-  showPlot(locs, eye, foveadb, record, 6, new = TRUE)
+  showPlot(locs, record, record$foveadb, 6, new = TRUE)
   # info
   screen(scrlist$info)
   dat <- parsetxt(generateReport(record, res, nrow(locs)))
