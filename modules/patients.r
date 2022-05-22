@@ -78,10 +78,12 @@ patientsUI <- function(id) {
 patients <- function(input, output, session) {
   ns <- session$ns
   psel <- reactive(!is.null(input$patientdb_rows_selected))
+  patientOut <- reactiveVal(fillPatientTable())
   newPatient <- FALSE
   #########
   # Outputs
   #########
+  output$patientdb  <- renderDataTable(patientOut())
   output$osdata <- renderText("<h5><b>Left eye</b></h>")
   output$oddata <- renderText("<h5><b>Right eye</b></h>")
   output$osbs <- renderText("<h5><b>Blind spot</b></h>")
@@ -89,19 +91,6 @@ patients <- function(input, output, session) {
   ########
   # Events
   ########
-  # if selected patient db has changed
-  observe({
-    if(patientdbChanged()) {
-      patientdbChanged(FALSE)
-      patientOut        <- patientTable[,1:6]
-      patientOut$dob    <- format(as.Date(patientOut$dob), "%Y-%m-%d")
-      names(patientOut) <- c("ID", "Name", "Surname", "Date of Birth", "Gender", "Type")
-      patientOut <- datatable(patientOut, selection = "single", rownames = FALSE,
-                              options = list(pageLength = 10, lengthChange = FALSE))
-      patientOut <- formatStyle(patientOut, columns = 0, target = "row", lineHeight = "75%")
-      output$patientdb  <- renderDataTable(patientOut)
-    }
-  }) %>% bindEvent(patientdbChanged(), ignoreInit = TRUE)
   # selected patient
   observe({
     newPatient <<- FALSE
@@ -138,7 +127,7 @@ patients <- function(input, output, session) {
   # confirm delete
   observe({
     patientTable <<- deletePatient(input$patientdb_rows_selected, patientTable)
-    patientdbChanged(TRUE)
+    patientOut(fillPatientTable())
     removeModal()
   }) %>% bindEvent(input$delok, ignoreInit = TRUE)
   # save patient
@@ -147,15 +136,15 @@ patients <- function(input, output, session) {
       checkRes <- checkNewPatient(input, patientTable)
       if(checkRes$saveok) {
         patientTable <<- saveNewPatient(input, patientTable)
+        patientOut(fillPatientTable())
         disableMandatoryFields()
         hidePatientFields()
         newPatient <<- FALSE
         enable("newPatient")
-        patientdbChanged(TRUE)
       } else errorMessage(checkRes$errtxt)
     } else {
       patientTable <<- saveModifiedPatient(input, patientTable)
-      patientdbChanged(TRUE)
+      patientOut(fillPatientTable())
     }
   }) %>% bindEvent(input$save, ignoreInit = TRUE)
   # cancel and do not create or edit

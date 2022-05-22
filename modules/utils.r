@@ -153,6 +153,15 @@ enableMandatoryFields <- function()
   lapply(c("id", "name", "surname"), enable)
 disableMandatoryFields <- function()
   lapply(c("id", "name", "surname"), disable)
+# fill table with patient data
+fillPatientTable <- function() {
+  pat <- patientTable[,1:6]
+  pat$dob <- format(as.Date(pat$dob), "%Y-%m-%d")
+  names(pat) <- c("ID", "Name", "Surname", "Date of Birth", "Gender", "Type")
+  pat <- datatable(pat, selection = "single", rownames = FALSE,
+                   options = list(pageLength = 10, lengthChange = FALSE))
+  pat <- formatStyle(pat, columns = 0, target = "row", lineHeight = "75%")
+}
 # fill record with patient data
 fillRecord <- function(input) {
   return(data.frame(id           = input$id,
@@ -277,15 +286,18 @@ getPatientAge <- function(dob, date) {
 ##########################################
 # Routines for server-client communication
 ##########################################
-parseInitResults <- function(received) {
+parseInitResults <- function(patient, received) {
   prl <- data.frame(x = as.numeric(received[1]), y = as.numeric(received[2]))
   onh <- data.frame(x = as.numeric(received[3]), y = as.numeric(received[4]))
   eye <- ifelse(onh$x >= 0, "R", "L")
-  if(eye == "L") {
+  if(eye == "R") {
+    bs <- data.frame(x = patient$odbscx, y = patient$odbscy)
+  } else {
+    bs <- data.frame(x = patient$osbscx, y = patient$osbscy)
     prl$x <- -prl$x
     onh$x <- -onh$x
   }
-  return(list(eye = eye, prl = prl, onh = onh))
+  return(list(eye = eye, bs = bs, prl = prl, onh = onh))
 }
 parsePatientOutput <- function(patient) {
   if(is.na(patient$id)) txt <- errortxt("Please select a patient first")
@@ -298,20 +310,16 @@ parsePatientOutput <- function(patient) {
   }
   return(HTML(txt))
 }
-parseRunParams <- function(patient, runParams) {
+parseRunParams <- function(runParams) {
   if(is.na(runParams$eye)) txt <- ""
   else {
-    if(runParams$eye == "R") {
+    if(runParams$eye == "R")
       txt <- paste0("<strong>Eye:</strong> Right. ")
-      txt <- paste0(txt, " <strong>Blind spot:</strong> (",  round(patient$odbscx, 1), ", ", round(patient$odbscy, 1), ")</br>")
-      txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), "). ")
-      txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")")
-    } else {
+    else
       txt <- paste0("<strong>Eye:</strong> Left. ")
-      txt <- paste0(txt, " <strong>Blind spot:</strong> (",  round(patient$osbscx, 1), ", ", round(patient$osbscy, 1), ")</br>")
-      txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), "). ")
-      txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")")
-    }
+    txt <- paste0(txt, " <strong>Blind spot:</strong> (",  round(runParams$bs$x, 1), ", ", round(runParams$bs$y, 1), ")</br>")
+    txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), "). ")
+    txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")")
   }
   return(HTML(txt))
 }
@@ -451,7 +459,7 @@ computeBsLocation <- function(res) {
   right <- resx$x[which(diff(resx$seen) == 1) + 1]
   bottom <- resy$y[which(diff(resy$seen) == -1)]
   top <- resy$y[which(diff(resy$seen) == 1) + 1]
-  return(list(x = (left + right) / 2, y = (bottom + top) / 2))
+  return(data.frame(x = (left + right) / 2, y = (bottom + top) / 2))
 }
 popupResults <- function(seen) {
   if(sum(seen) == 0)

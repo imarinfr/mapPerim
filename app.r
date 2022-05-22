@@ -30,12 +30,11 @@ source("modules/utils.r", local = TRUE)
 
 # global variables
 settingsChanged <- reactiveVal(FALSE)
-patient <- reactiveVal(initPatient())
-patientdbChanged <- reactiveVal(FALSE)
 opiInitialized <- reactiveVal(FALSE)
 newReports <- reactiveVal(FALSE)
 ShinySender <- txtq(tempfile())  # Messages from GUI to test server
 ShinyReceiver <- txtq(tempfile())  # Messages from test server to GUI
+patient <- reactiveVal(initPatient())
 
 # load global parameters appParams, then the patient db, then the grids
 if(!file.exists("config/appParams.rda"))
@@ -96,11 +95,7 @@ server <- function(input, output, session) {
   # check setting parameters have changed
   observe({
     if(browsePage == "settingsPage") disable("settingsbtn")
-    if(browsePage == "patientsPage") disable("patientsbtn")
     load("config/grids.rda")
-    load("config/patientdb.rda")
-    patientdbChanged(TRUE)
-    newReports(TRUE)
   }) %>% bindEvent(settingsChanged())
   # if OPI is initialized, do not allow to browse anywhere
   observe({

@@ -70,7 +70,7 @@ bs <- function(input, output, session) {
   ns <- session$ns
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  searchParams <- reactiveVal(list(eye = NA, prl = NA, onh = NA))
+  runParams <- reactiveVal(list(eye = NA, bs = NA, prl = NA, onh = NA))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
@@ -82,9 +82,9 @@ bs <- function(input, output, session) {
   # Outputs
   #########
   output$patient <- renderUI(parsePatientOutput(patient()))
-  output$initInfo <- renderUI(parseRunParams(patient(), searchParams()))
+  output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(bsPlot(res(), patient(), searchParams()$eye, input$xstep1, input$ystep1))
+  output$plotres <- renderPlot(bsPlot(res(), patient(), runParams()$eye, input$xstep1, input$ystep1))
   output$textres <- renderUI(renderBsResult(resTrial(), res()))
   ##############
   # main control
@@ -163,7 +163,7 @@ bs <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 4)
-        searchParams(parseInitResults(received))
+        runParams(parseInitResults(patient(), received))
       else msg(errortxt("Wrong number of parameters received"))
       initRunVariables()
       opiInitialized(TRUE)
@@ -195,7 +195,7 @@ bs <- function(input, output, session) {
     msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
     if(msgtxt$title == "OK") {
       showModal(modalDialog(
-        title = paste("Search for the blind spot in eye", searchParams()$eye),
+        title = paste("Search for the blind spot in eye", runParams()$eye),
         "Press 'Yes' when ready or 'Cancel'",
         footer = tagList(actionButton(ns("searchOK"), "Start"), modalButton("Cancel"))
       ))
@@ -214,7 +214,7 @@ bs <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       disableBsRunElements()
       enableElements(c("pause", "stop"))
-      msg(paste("Searching blind spot for eye", searchParams()$eye))
+      msg(paste("Searching blind spot for eye", runParams()$eye))
       runType <<- "S"
       initRunVariables()
       running <<- TRUE
@@ -229,14 +229,14 @@ bs <- function(input, output, session) {
       showModal(modalDialog(
         fluidRow(
           column(2, numericInput(ns("bscx"), label = "Center x",
-                                 value = ifelse(searchParams()$eye == "R", patient()$odbscx, patient()$osbscx))),
+                                 value = ifelse(runParams()$eye == "R", patient()$odbscx, patient()$osbscx))),
           column(2, numericInput(ns("bscy"), label = "Center y",
-                                 value = ifelse(searchParams()$eye == "R", patient()$odbscy, patient()$osbscy))),
+                                 value = ifelse(runParams()$eye == "R", patient()$odbscy, patient()$osbscy))),
           column(2, numericInput(ns("dbTest"), "dB level", value = 17)),
           column(2, numericInput(ns("size"), "Size", value = appParams$size)),
           column(2, numericInput(ns("reps"), label = "Repetitions", value = 3))
         ),
-        title = paste("Test the blind spot in eye", searchParams()$eye),
+        title = paste("Test the blind spot in eye", runParams()$eye),
         "Press 'Yes' when ready or 'Cancel'",
         footer = tagList(actionButton(ns("testOK"), "Start"),
                          actionButton(ns("testCancel"), "Cancel"))
@@ -255,7 +255,7 @@ bs <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       disableBsRunElements()
       enableElements(c("pause", "stop"))
-      msg(paste0("Testing blind spot for eye ", searchParams()$eye, " at location (", input$bscx, ", ", input$bscy, ")"))
+      msg(paste0("Testing blind spot for eye ", runParams()$eye, " at location (", input$bscx, ", ", input$bscy, ")"))
       running <<- TRUE
       runType <<- "T"
       initRunVariables()
@@ -275,24 +275,18 @@ bs <- function(input, output, session) {
   }) %>% bindEvent(input$testCancel, ignoreInit = TRUE)
   # save test once finished
   observe({ # save and allow to run a fresh search
-    bs <- computeBsLocation(res())
-    pat <- patient()
-    if(searchParams()$eye == "R") {
-      pat$odbscx <- bs$x
-      pat$odbscy <- bs$y
-      patientTable$odbscx[which(patientTable$id == patient()$id)] <<- bs$x
-      patientTable$odbscy[which(patientTable$id == patient()$id)] <<- bs$y
+    rp <- runParams()
+    rp$bs <- computeBsLocation(res())
+    if(runParams()$eye == "R") {
+      patientTable$odbscx[which(patientTable$id == patient()$id)] <<- rp$bs$x
+      patientTable$odbscy[which(patientTable$id == patient()$id)] <<- rp$bs$y
     } else {
-      pat$osbscx <- bs$x
-      pat$osbscy <- bs$y
-      patientTable$osbscx[which(patientTable$id == patient()$id)] <<- bs$x
-      patientTable$osbscy[which(patientTable$id == patient()$id)] <<- bs$y
+      patientTable$osbscx[which(patientTable$id == patient()$id)] <<- rp$bs$x
+      patientTable$osbscy[which(patientTable$id == patient()$id)] <<- rp$bs$y
     }
-    patient(pat)
+    runParams(rp)
     save(patientTable, file = "config/patientdb.rda")
     disableElements("update")
-    patientdbChanged(TRUE)
-    newReports(TRUE)
     msg(paste("Blind spot location updated in patient", patient()$id))
   }) %>% bindEvent(input$update, ignoreInit = TRUE)
   # When test finishes

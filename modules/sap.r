@@ -55,7 +55,7 @@ sap <- function(input, output, session) {
   # results
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = NA, prl = NA, onh = NA))
+  runParams <- reactiveVal(list(eye = NA, bs = NA, prl = NA, onh = NA))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
@@ -71,7 +71,7 @@ sap <- function(input, output, session) {
   # Outputs
   #########
   output$patient <- renderUI(parsePatientOutput(patient()))
-  output$initInfo <- renderUI(parseRunParams(patient(), runParams()))
+  output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
   output$plotres <- renderPlot(resPlot(resTrial(), locs(), runParams()$eye, foveadb(), patient()))
   output$textres <- renderUI(renderResult(resTrial(), res, nrow(locs())))
@@ -176,7 +176,7 @@ sap <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 4)
-        runParams(parseInitResults(received))
+        runParams(parseInitResults(patient(), received))
       else msg(errortxt("Wrong number of parameters received"))
       initRunVariables("A")
       opiInitialized(TRUE)

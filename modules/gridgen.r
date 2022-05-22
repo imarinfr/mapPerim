@@ -52,7 +52,7 @@ gridgen <- function(input, output, session) {
   ########
   # Events
   ########
-  # if selected patient db has changed
+  # if selected grid has changed
   observe({
     if(griddbChanged()) {
       replaceData(gridTableProxy, buildGridTable(grids), rownames = FALSE)
