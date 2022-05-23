@@ -2,7 +2,7 @@
 # SAP routines
 #######################
 # prepare test settings
-testSetup <- function(machine, appParams, algorithm, locs) {
+testSetup <- function(machine, appParams, pars, locs) {
   makeStimHelper <- function(x, y) {  # returns a function of (db,n)
     ff <- function(db, n) db + n
     body(ff) <- substitute({
@@ -14,8 +14,8 @@ testSetup <- function(machine, appParams, algorithm, locs) {
     return(ff)
   }
   # get the rest of algorithm-dependent parameters
-  st <- initStates(algorithm, appParams, locs)
-  settings <- initSettings(machine, algorithm, makeStimHelper, st$domain, appParams, locs)
+  st <- initStates(pars$algorithm, appParams, locs)
+  settings <- initSettings(machine, pars, makeStimHelper, st$domain, appParams, locs)
   return(list(states = st$states, settings = settings))
 }
 # create states and settings
@@ -47,24 +47,26 @@ initStates <- function(algorithm, appParams, locs) {
   return(list(domain = domain, states = states))
 }
 # create states and settings
-initSettings <- function(machine, algorithm, makeStimHelper, domain, appParams, locs) {
+initSettings <- function(machine, pars, makeStimHelper, domain, appParams, locs) {
   settings <- NULL
-  if(algorithm == "ZEST") {
+  if(pars$eye == "L") locs$x <- -locs$x
+  if(pars$algorithm == "ZEST") {
     settings$stepf <- ZEST.step
     settings$stopf <- ZEST.stop
     settings$finalf <- ZEST.final
-  } else if(algorithm == "FT") {
+  } else if(pars$algorithm == "FT") {
     settings$stepf <- FT.step
     settings$stopf <- FT.stop
     settings$finalf <- FT.final2
-  } else if(algorithm == "staircase") {
+  } else if(pars$algorithm == "staircase") {
     settings$stepf <- fourTwo.step
     settings$stopf <- fourTwo.stop
     settings$finalf <- fourTwo.final2
   }
   if(!is.null(settings)) {
     settings$machine <- machine
-    settings$algorithm <- algorithm
+    settings$algorithm <- pars$algorithm
+    settings$eye <- pars$eye
     settings$x <- locs$x
     settings$y <- locs$y
     settings$w <- locs$w
@@ -77,6 +79,7 @@ initSettings <- function(machine, algorithm, makeStimHelper, domain, appParams, 
     settings$nn <- findNeighbors(locs)
     settings$respWin <- appParams$respWin
   }
+  print(settings)
   return(settings)
 }
 # process test step

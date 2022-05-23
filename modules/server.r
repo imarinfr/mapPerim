@@ -139,7 +139,7 @@ server <- future({
       else
         locs <- grids[[pars$grid]]$locs
       res <- tryCatch({
-        setup <- testSetup(chooseOPI()[.OpiEnv$chooser], appParams, pars$algorithm, locs)
+        setup <- testSetup(chooseOPI()[.OpiEnv$chooser], appParams, pars, locs)
         states <- setup$states
         settings <- setup$settings
         if(!is.null(settings))

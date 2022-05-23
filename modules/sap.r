@@ -220,7 +220,7 @@ sap <- function(input, output, session) {
   }) %>% bindEvent(input$fovea, ignoreInit = TRUE)
   # if OK to test fovea
   observe({
-    statement <- paste("opiTestInit", input$algorithm, "fovea")
+    statement <- paste("opiTestInit", runParams()$eye, input$algorithm, "fovea")
     ShinySender$push(title = "opiStatement", message = statement)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
@@ -263,7 +263,8 @@ sap <- function(input, output, session) {
   }) %>% bindEvent(input$run, ignoreInit = TRUE)
   # if OK to run test in selected grid
   observe({
-    statement <- paste("opiTestInit", input$algorithm, input$grid)
+    statement <- paste("opiTestInit", runParams()$eye,
+                       input$algorithm, input$grid)
     ShinySender$push(title = "opiStatement", message = statement)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
@@ -367,7 +368,6 @@ sap <- function(input, output, session) {
     # check if all good
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
-    print(msgtxt)
     if(msgtxt$title == "OK") {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
@@ -403,7 +403,7 @@ sap <- function(input, output, session) {
     }
     if(type == "A" || type == "N") {
       ll <- grids[[input$grid]]$locs
-      if(!is.na(runParams()$eye) & runParams()$eye == "L") ll$x <<- -ll$x
+      if(!is.na(runParams()$eye) & runParams()$eye == "L") ll$x <- -ll$x
       ll$th <- NA
       ll$done <- FALSE
       locs(ll)

@@ -15,7 +15,8 @@ searchBsSetup <- function(appParams, pars) {
     }, list(x = x, y = y))
     return(ff)
   }
-  state$locs <- data.frame(x = state$xstep1, y = state$ystep1, reversal = 0, seen = NA)
+  state$locs <- data.frame(x = state$xstep1, y = state$ystep1,
+                           reversal = 0, seen = NA)
   state$done <- FALSE
   state$xlim <- c(NA, NA)
   state$ylim <- c(NA, NA)
@@ -42,7 +43,7 @@ performSearchBsStep <- function(state) {
   # get current test location
   x <- state$locs$x[idx]
   y <- state$locs$y[idx]
-  stim <- state$makeStimHelper(x, y)(0)
+  stim <- state$makeStimHelper(ifelse(state$eye == "R", x, -x), y)(0)
   resp <- opiPresent(stim)
   # patch: simulation for testing the algorithm
   if(state$machine == "SimHenson")
@@ -114,7 +115,8 @@ performSearchBsStep <- function(state) {
 }
 # get next test location in search blind spot algorithm
 getNextLocation <- function(x, y, xstep, ystep, reversal)
-  return(data.frame(x = x + xstep, y = y + ystep, reversal = reversal, seen = NA))
+  return(data.frame(x = x + xstep, y = y + ystep,
+                    reversal = reversal, seen = NA))
 simulateBlindSpot <- function(x, y) {
   cx <- 12
   cy  <- -1
@@ -126,8 +128,10 @@ simulateBlindSpot <- function(x, y) {
 testBsSetup <- function(appParams, pars) {
   state <- pars
   state$machine <- appParams$machine
-  state$stim <- list(x = state$x, y = state$y, size = state$size, level = state$db,
-                     duration = appParams$presTime, responseWindow = appParams$respWin)
+  state$stim <- list(x = ifelse(state$eye == "R", state$x, -state$x),
+                     y = state$y, size = state$size, level = state$db,
+                     duration = appParams$presTime,
+                     responseWindow = appParams$respWin)
   class(state$stim) <- "opiStaticStimulus"
   state$seen <- NULL
   state$done <- FALSE

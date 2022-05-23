@@ -30,27 +30,29 @@ parseMessage <- function(msg, appParams) {
   if(cmd == "opiClose") if(length(msg) != 1) return(NULL)
   if(cmd == "opiSetBackground") {
     if(is.na(chooseOPI()[.OpiEnv$chooser])) return(NULL)
-    if(chooseOPI()[.OpiEnv$chooser] == "Compass" & length(msg) != 5) return(NULL)
-    else if(length(msg) != 1) return(NULL)
+    if(chooseOPI()[.OpiEnv$chooser] == "Compass" && length(msg) != 5)
+      return(NULL)
+    if(chooseOPI()[.OpiEnv$chooser] != "Compass" && length(msg) != 1)
+      return(NULL)
     pars <- opiBackgroundParams(chooseOPI()[.OpiEnv$chooser], msg)
   }
   # Blind-spot search
   if(cmd == "opiSearchBsInit") {
-    if(length(msg) != 10) return(NULL)
+    if(length(msg) != 11) return(NULL)
     pars <- opiSearchBsInitParams(msg)
   }
   if(cmd == "opiSearchBsStepRun") if(length(msg) != 1) return(NULL)
   if(cmd == "opiSearchBsEnd") if(length(msg) != 1) return(NULL)
   # Blind-spot test
   if(cmd == "opiTestBsInit") {
-    if(length(msg) != 6) return(NULL)
+    if(length(msg) != 7) return(NULL)
     pars <- opiTestBsInitParams(msg)
   }
   if(cmd == "opiTestBsStepRun") if(length(msg) != 1) return(NULL)
   if(cmd == "opiTestBsEnd") if(length(msg) != 1) return(NULL)
   # static automated perimetry
   if(cmd == "opiTestInit") {
-    if(length(msg) != 3) return(NULL)
+    if(length(msg) != 4) return(NULL)
     pars <- opiTestInitParams(msg)
   }
   if(cmd == "opiTestStepRun") if(length(msg) != 1) return(NULL)
@@ -64,10 +66,10 @@ parseMessage <- function(msg, appParams) {
 # send OPI initialization results to client
 returnInitResults <- function(res) {
   if(chooseOPI()[.OpiEnv$chooser] == "Compass") {
-    prlx <- res$prl$x
-    prly <- res$prl$y
-    onhx <- res$onh$x
-    onhy <- res$onh$y
+    prlx <- res$prl[1]
+    prly <- res$prl[2]
+    onhx <- res$onh[1]
+    onhy <- res$onh[2]
   } else prlx <- prly <- onhx <- onhy <- 0
   ShinyReceiver$push(title = "INITRES", message = paste(prlx, prly, onhx, onhy))
 }
@@ -96,8 +98,10 @@ opiBackgroundParams <- function(machine, msg) {
   pars <- opiGetParams("opiSetBackground")
   if(machine == "Compass") {
     # use defaults with no fixation
-    pars$fixation <- c(msg[2], msg[3], msg[4])
-    pars$tracking_on <- msg[5]
+    pars$fixation <- c(as.numeric(msg[2]),
+                       as.numeric(msg[3]),
+                       as.numeric(msg[4]))
+    pars$tracking_on <- as.numeric(msg[5])
   }
   if(substr(machine, 1, 3) == "Sim") {
     pars$col <- NA
@@ -107,17 +111,19 @@ opiBackgroundParams <- function(machine, msg) {
 }
 # OPI blind-spot search parameters
 opiSearchBsInitParams <- function(msg)
-  return(list(size = as.numeric(msg[2]), db = as.numeric(msg[3]),
-              xstep1 = as.numeric(msg[4]), ystep1 = as.numeric(msg[5]), ystep2 = as.numeric(msg[6]),
-              xbig = as.numeric(msg[7]), xsmall = as.numeric(msg[8]),
-              ybig = as.numeric(msg[9]), ysmall = as.numeric(msg[10])))
+  return(list(eye = msg[2], size = as.numeric(msg[3]), db = as.numeric(msg[4]),
+              xstep1 = as.numeric(msg[5]), ystep1 = as.numeric(msg[6]),
+              ystep2 = as.numeric(msg[7]),
+              xbig = as.numeric(msg[8]), xsmall = as.numeric(msg[9]),
+              ybig = as.numeric(msg[10]), ysmall = as.numeric(msg[11])))
 # OPI blind-spot test parameters
 opiTestBsInitParams <- function(msg)
-  return(list(size = as.numeric(msg[2]), db = as.numeric(msg[3]), reps = as.numeric(msg[4]),
-              x = as.numeric(msg[5]), y = as.numeric(msg[6])))
+  return(list(eye = msg[2], size = as.numeric(msg[3]),
+              db = as.numeric(msg[4]), reps = as.numeric(msg[5]),
+              x = as.numeric(msg[6]), y = as.numeric(msg[7])))
 # OPI static automated parameters
 opiTestInitParams <- function(msg)
-  return(list(algorithm = msg[2], grid = msg[3]))
+  return(list(eye = msg[2], algorithm = msg[3], grid = msg[4]))
 # OPI static automated catch trial parameters
 opiTestCatchTrialParams <- function(msg)
   return(list(loc = as.numeric(msg[2]),

@@ -206,8 +206,9 @@ bs <- function(input, output, session) {
   }) %>% bindEvent(input$search, ignoreInit = TRUE)
   # if OK to search blind spot
   observe({
-    statement <- paste("opiSearchBsInit", appParams$size, input$db, input$xstep1, input$ystep1,
-                       input$ystep2, input$xbig, input$xsmall, input$ybig, input$ysmall)
+    statement <- paste("opiSearchBsInit", runParams()$eye, appParams$size,
+                       input$db, input$xstep1, input$ystep1, input$ystep2,
+                       input$xbig, input$xsmall, input$ybig, input$ysmall)
     ShinySender$push(title = "opiStatement", message = statement)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
@@ -248,7 +249,8 @@ bs <- function(input, output, session) {
   }) %>% bindEvent(input$test, ignoreInit = TRUE)
   # if OK to test blind spot location
   observe({
-    statement <- paste("opiTestBsInit", input$size, input$dbTest, input$reps, input$bscx, input$bscy)
+    statement <- paste("opiTestBsInit", runParams()$eye, input$size,
+                       input$dbTest, input$reps, input$bscx, input$bscy)
     ShinySender$push(title = "opiStatement", message = statement)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
