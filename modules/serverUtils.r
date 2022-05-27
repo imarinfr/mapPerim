@@ -19,7 +19,13 @@ parseMessage <- function(msg, appParams) {
      cmd != "opiTestInit" &
      cmd != "opiTestStepRun" &
      cmd != "opiTestCatchTrial" &
-     cmd != "opiTestEnd")
+     cmd != "opiTestEnd" &
+     cmd != "opiHeightInit" &
+     cmd != "opiHeightStepRun" &
+     cmd != "opiHeightEnd" &
+     cmd != "opiCircleInit" &
+     cmd != "opiCircleStepRun" &
+     cmd != "opiCircleEnd")
     return(NULL)
   # Device connection and background setup
   if(cmd == "opiInit") {
@@ -61,6 +67,20 @@ parseMessage <- function(msg, appParams) {
     pars <- opiTestCatchTrialParams(msg)
   }
   if(cmd == "opiTestEnd") if(length(msg) != 1) return(NULL)
+  # Height estimation algorithm
+  if(cmd == "opiHeightInit") {
+    if(length(msg) != 2) return(NULL)
+    pars <- opiHeightInitParams(msg)
+  }
+  if(cmd == "opiHeightStepRun") if(length(msg) != 1) return(NULL)
+  if(cmd == "opiHeightEnd") if(length(msg) != 1) return(NULL)
+  # Circle perimetry
+  if(cmd == "opiCircleInit") {
+    if(length(msg) != 3) return(NULL)
+    pars <- opiCircleInitParams(msg)
+  }
+  if(cmd == "opiCircleStepRun") if(length(msg) != 1) return(NULL)
+  if(cmd == "opiCircleEnd") if(length(msg) != 1) return(NULL)
   return(list(cmd = cmd, pars = pars))
 }
 # send OPI initialization results to client
@@ -73,17 +93,6 @@ returnInitResults <- function(res) {
   } else prlx <- prly <- onhx <- onhy <- 0
   ShinyReceiver$push(title = "INITRES", message = paste(prlx, prly, onhx, onhy))
 }
-# send blind spot results to client
-returnBsResults <- function(res)
-  ShinyReceiver$push(title = "BSRESULT",
-                     message = paste(res$x, res$y, res$seen, res$time, res$done,
-                                     res$trackEvents, res$motorFails, res$pupild, res$onset))
-# send test results to client
-returnResults <- function(res)
-  ShinyReceiver$push(title = "RESULT",
-                     message = paste(res$loc, res$x, res$y, res$level, res$seen, res$time, res$done,
-                                     res$th, res$trackEvents, res$motorFails, res$pupild, res$onset))
-
 # OPI initialize parameters
 opiInitParams <- function(msg, appParams) {
   pars <- opiGetParams("opiInitialize")
@@ -121,7 +130,12 @@ opiTestBsInitParams <- function(msg)
   return(list(eye = msg[2], size = as.numeric(msg[3]),
               db = as.numeric(msg[4]), reps = as.numeric(msg[5]),
               x = as.numeric(msg[6]), y = as.numeric(msg[7])))
-# OPI static automated parameters
+# send blind spot search and test results to client
+returnBsResults <- function(res)
+  ShinyReceiver$push(title = "BSRESULT",
+                     message = paste(res$x, res$y, res$seen, res$time, res$done,
+                                     res$trackEvents, res$motorFails, res$pupild, res$onset))
+# OPI static automated perimetry parameters
 opiTestInitParams <- function(msg)
   return(list(eye = msg[2], algorithm = msg[3], grid = msg[4]))
 # OPI static automated catch trial parameters
@@ -129,3 +143,25 @@ opiTestCatchTrialParams <- function(msg)
   return(list(loc = as.numeric(msg[2]),
               x = as.numeric(msg[3]), y = as.numeric(msg[4]),
               db = as.numeric(msg[5])))
+# send test results to client
+returnResults <- function(res)
+  ShinyReceiver$push(title = "RESULT",
+                     message = paste(res$loc, res$x, res$y, res$level, res$seen, res$time, res$done,
+                                     res$th, res$trackEvents, res$motorFails, res$pupild, res$onset))
+# OPI height estimation parameters
+opiHeightInitParams <- function(msg)
+  return(list(eye = msg[2]))
+# OPI circle perimetry parameters
+opiCircleInitParams <- function(msg)
+  return(list(eye = msg[2], nreps = as.numeric(msg[3])))
+# send test results to client
+returnCircleResults <- function(res)
+  ShinyReceiver$push(title = "CIRCLERESULT",
+                     message = paste(res$loc, res$x, res$y, res$level, res$seen, res$time, res$done,
+                                     res$th, res$trackEvents, res$motorFails, res$pupild, res$onset))
+# Multipurpose functions 
+# prior PMF
+prior_pmf <- function(domain, m, s) {
+  pmf <- dnorm(domain, m, sd = s)
+  return(pmf / sum(pmf))
+}

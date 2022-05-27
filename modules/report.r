@@ -8,6 +8,7 @@ reportUI <- function(id) {
 }
 
 report <- function(input, output, session) {
+  ns <- session$ns
   rsel <- reactive(!is.null(input$records_rows_selected))
   record <- reactiveVal(NULL)
   locs <- reactiveVal(NULL)
@@ -48,7 +49,7 @@ report <- function(input, output, session) {
       res(results$res)
       eye <<- record()$eye
       ll <- grids[[reports$grid[input$records_rows_selected]]]$locs
-      ll$th <- as.numeric(record()[paste0("l", seq_len(nrow(ll)))])
+      ll$th <- as.numeric(record()[paste0("l", 1:nrow(ll))])
       if(eye == "L") ll$x <- -ll$x
       locs(ll)
       foveadb <<- record()$foveadb

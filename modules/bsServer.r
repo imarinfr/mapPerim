@@ -1,9 +1,5 @@
 source("modules/serverUtils.r", local = TRUE)
 source("modules/bsRoutines.r", local = TRUE)
-source("modules/sapRoutines.r", local = TRUE)
-source("modules/circleRoutines.r", local = TRUE)
-source("modules/mapRoutines.r", local = TRUE)
-source("modules/depthRoutines.r", local = TRUE)
 # test server
 server <- future({
   set.seed(Sys.time())
@@ -12,7 +8,7 @@ server <- future({
     Sys.sleep(0.01) # let the system breath
     cmd <- "opiIdle" # idle until instructions received
     #################
-    # OPI Get Message
+    # OPI get message
     #################
     # listen for instructions from the GUI. If command is opiIdle, then wait a bit,
     # otherwise, go ahead
@@ -26,7 +22,7 @@ server <- future({
       }
     }
     ################
-    # OPI Initialize
+    # OPI initialize
     ################
     if(cmd == "opiInit") {
       res <- tryCatch(do.call(what = opiInitialize, args = pars), error = function(e) e$message)
@@ -37,7 +33,7 @@ server <- future({
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
     ####################
-    # OPI Set Background
+    # OPI set background
     ####################
     if(cmd == "opiSetBackground") {
       res <- tryCatch(do.call(what = opiSetBackground, args = pars), error = function(e) e$message)
@@ -46,8 +42,16 @@ server <- future({
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
+    ###########
+    # OPI close
+    ###########
+    if(cmd == "opiClose") {
+      try(opiClose(), silent = TRUE)
+      ShinyReceiver$push("OK", "OPI server: OPI closed")
+      break
+    }
     ############################
-    # OPI Blind spot search init
+    # OPI blind spot search init
     ############################
     if(cmd == "opiSearchBsInit") {
       res <- tryCatch({
@@ -63,7 +67,7 @@ server <- future({
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
     ################################
-    # OPI Blind spot search Step Run
+    # OPI blind spot search step run
     ################################
     if(cmd == "opiSearchBsStepRun") {
       # go ahead with the step run
@@ -82,15 +86,15 @@ server <- future({
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
     ###########################
-    # OPI Blind spot search End
+    # OPI blind spot search end
     ###########################
     if(cmd == "opiSearchBsEnd") {
       states <- NULL
       ShinyReceiver$push("OK", "OPI server: test ended successfully")
     }
-    ############################
-    # OPI Blind spot test init
-    ############################
+    ##########################
+    # OPI blind spot test init
+    ##########################
     if(cmd == "opiTestBsInit") {
       res <- tryCatch({
         state <- testBsSetup(appParams, pars)
@@ -105,7 +109,7 @@ server <- future({
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
     ##############################
-    # OPI Blind spot test Step Run
+    # OPI blind spot test step run
     ##############################
     if(cmd == "opiTestBsStepRun") {
       # go ahead with the step run
@@ -123,87 +127,12 @@ server <- future({
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-    ###########################
-    # OPI Blind spot test End
-    ###########################
+    #########################
+    # OPI blind spot test end
+    #########################
     if(cmd == "opiTestBsEnd") {
       states <- NULL
       ShinyReceiver$push("OK", "OPI server: test ended successfully")
-    }
-    ###################
-    # OPI SAP Test Init
-    ###################
-    if(cmd == "opiTestInit") {
-      if(pars$grid == "fovea")
-        locs <- data.frame(x = 0, y = 0, w = 1)
-      else
-        locs <- grids[[pars$grid]]$locs
-      res <- tryCatch({
-        setup <- testSetup(chooseOPI()[.OpiEnv$chooser], appParams, pars, locs)
-        states <- setup$states
-        settings <- setup$settings
-        if(!is.null(settings))
-          res <- NULL
-        else
-          res <- "Wrong test settings"
-      }, error = function(e) e$message)
-      if(is.null(res)) {
-        ShinyReceiver$push("OK", "OPI server: test settings ready")
-      } else
-        ShinyReceiver$push("ERR", paste("OPI server:", res))
-    }
-    #######################
-    # OPI SAP Test Step Run
-    #######################
-    if(cmd == "opiTestStepRun") {
-      # go ahead with the step run
-      res <- tryCatch({
-        # perform step
-        rs <- testStep(states, settings)
-        # update states and settings
-        states <- rs$states
-        settings <- rs$settings
-        NULL
-      }, error = function(e) e$message)
-      if(is.null(res)) { # if all good, inform, then send results
-        ShinyReceiver$push("OK", "OPI server: test step successful")
-        res <- tryCatch(returnResults(rs$res), error = function(e) e$message)
-      }
-      else
-        ShinyReceiver$push("ERR", paste("OPI server:", res))
-    }
-    ##########################
-    # OPI SAP Test Catch Trial
-    ##########################
-    if(cmd == "opiTestCatchTrial") {
-      res <- tryCatch({
-        # present catch trial
-        catch <- testCatchTrial(settings, pars)
-        NULL
-      }, error = function(e) e$message)
-      if(is.null(res)) { # if all good, inform, then send results
-        ShinyReceiver$push("OK", "OPI server: catch trial successful")
-        res <- tryCatch(returnResults(catch), error = function(e) e$message)
-      }
-      else
-        ShinyReceiver$push("ERR", paste("OPI server:", res))
-    }
-    ##################
-    # OPI SAP Test End
-    ##################
-    if(cmd == "opiTestEnd") {
-      settings <- NULL
-      states <- NULL
-      locs <- NULL
-      ShinyReceiver$push("OK", "OPI server: test ended successfully")
-    }
-    ###########
-    # OPI Close
-    ###########
-    if(cmd == "opiClose") {
-      try(opiClose(), silent = TRUE)
-      ShinyReceiver$push("OK", "OPI server: OPI closed")
-      break
     }
   }
 },
@@ -213,14 +142,10 @@ globals = list(appParams = appParams,
                ShinySender = ShinySender,
                ShinyReceiver = ShinyReceiver,
                parseMessage = parseMessage,
+               returnInitResults = returnInitResults,
                searchBsSetup = searchBsSetup,
                searchBsStep = searchBsStep,
                testBsSetup = testBsSetup,
                testBsStep = testBsStep,
-               testSetup = testSetup,
-               testStep = testStep,
-               testCatchTrial = testCatchTrial,
-               returnInitResults = returnInitResults,
-               returnBsResults = returnBsResults,
-               returnResults = returnResults),
+               returnBsResults = returnBsResults),
 packages = c("OPI", "deldir"))

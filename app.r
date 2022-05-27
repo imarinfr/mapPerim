@@ -12,6 +12,8 @@ library(future)
 library(promises)
 library(psyphy)
 library(deldir)
+library(visualFields)
+library(pracma)
 # prepare to run processes in parallel
 plan(multisession, split = TRUE)
 # remove all threads at the end of all things
@@ -27,6 +29,14 @@ source("modules/map.r", local = TRUE)
 source("modules/depth.r", local = TRUE)
 source("modules/report.r", local = TRUE)
 source("modules/utils.r", local = TRUE)
+source("modules/gridgenUtils.r", local = TRUE)
+source("modules/patientUtils.r", local = TRUE)
+source("modules/bsUtils.r", local = TRUE)
+source("modules/sapUtils.r", local = TRUE)
+source("modules/circleUtils.r", local = TRUE)
+source("modules/mapUtils.r", local = TRUE)
+source("modules/depthUtils.r", local = TRUE)
+source("modules/reportUtils.r", local = TRUE)
 
 # global variables
 settingsChanged <- reactiveVal(FALSE)

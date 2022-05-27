@@ -79,7 +79,6 @@ initSettings <- function(machine, pars, makeStimHelper, domain, appParams, locs)
     settings$nn <- findNeighbors(locs)
     settings$respWin <- appParams$respWin
   }
-  print(settings)
   return(settings)
 }
 # process test step
@@ -151,11 +150,6 @@ fourTwo.final2 <- function(state) {
 FT.final2 <- function(state) {
   est <- FT.final(state)
   return(ifelse(is.na(est), state$startingEstimate, est))
-}
-# prior PMF
-prior_pmf <- function(domain, m, s) {
-  pmf <- dnorm(domain, m, sd = s)
-  return(pmf / sum(pmf))
 }
 # Create table of neighboring locations
 findNeighbors <- function(locs) {

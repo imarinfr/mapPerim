@@ -70,7 +70,9 @@ bs <- function(input, output, session) {
   ns <- session$ns
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = NA, bs = NA, prl = NA, onh = NA))
+  runParams <- reactiveVal(list(eye = "R", bs = data.frame(x = 15, y = -3),
+                                prl = data.frame(x = 0, y = 0),
+                                onh = data.frame(x = 15, y = -3)))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
@@ -84,7 +86,7 @@ bs <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(bsPlot(res(), patient(), runParams()$eye, input$xstep1, input$ystep1))
+  output$plotres <- renderPlot(bsPlot(res(), runParams(), input$xstep1, input$ystep1))
   output$textres <- renderUI(renderBsResult(resTrial(), res()))
   ##############
   # main control
@@ -94,7 +96,7 @@ bs <- function(input, output, session) {
     invalidateLater(100)
     req(running)
     if(state == "run") { # run trial
-      runStep(runType)
+      runStep()
       state <<- "read"
     } else { # read results
       getTrialResults()
@@ -150,7 +152,7 @@ bs <- function(input, output, session) {
     ShinySender$reset()
     ShinyReceiver$reset()
     # initialize server
-    source("modules/server.r", local = TRUE)
+    source("modules/bsServer.r", local = TRUE)
     then(server,
          onFulfilled = function() print("OPI server closed"),
          onRejected = function(e) print(e$message))
@@ -249,8 +251,8 @@ bs <- function(input, output, session) {
   }) %>% bindEvent(input$test, ignoreInit = TRUE)
   # if OK to test blind spot location
   observe({
-    statement <- paste("opiTestBsInit", runParams()$eye, input$size,
-                       input$dbTest, input$reps, input$bscx, input$bscy)
+    statement <- paste("opiTestBsInit", runParams()$eye, input$size, input$dbTest,
+                       input$reps, runParams()$bs$x, runParams()$bs$y)
     ShinySender$push(title = "opiStatement", message = statement)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
@@ -277,16 +279,13 @@ bs <- function(input, output, session) {
   }) %>% bindEvent(input$testCancel, ignoreInit = TRUE)
   # save test once finished
   observe({ # save and allow to run a fresh search
-    rp <- runParams()
-    rp$bs <- computeBsLocation(res())
     if(runParams()$eye == "R") {
-      patientTable$odbscx[which(patientTable$id == patient()$id)] <<- rp$bs$x
-      patientTable$odbscy[which(patientTable$id == patient()$id)] <<- rp$bs$y
+      patientTable$odbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
+      patientTable$odbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y
     } else {
-      patientTable$osbscx[which(patientTable$id == patient()$id)] <<- rp$bs$x
-      patientTable$osbscy[which(patientTable$id == patient()$id)] <<- rp$bs$y
+      patientTable$osbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
+      patientTable$osbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y
     }
-    runParams(rp)
     save(patientTable, file = "config/patientdb.rda")
     disableElements("update")
     msg(paste("Blind spot location updated in patient", patient()$id))
@@ -302,8 +301,12 @@ bs <- function(input, output, session) {
     running <<- FALSE
     finished(FALSE)
     enableBsRunElements()
-    if(runType == "S") enableElements("update")
-    else popupResults(res()$seen)
+    if(runType == "S") {
+      rp <- runParams()
+      rp$bs <- computeBsLocation(res())
+      runParams(rp)
+      enableElements("update")
+    } else popupResults(res()$seen)
     disableElements(c("pause", "stop"))
     # signal to the patient that the test has finished by changing the fixation target
     signalEndOfTest(appParams$machine)
@@ -313,10 +316,10 @@ bs <- function(input, output, session) {
   # Control routines
   ##################
   # run search step
-  runStep <- function(type) {
-    if(type == "S")
+  runStep <- function() {
+    if(runType == "S")
       ShinySender$push(title = "opiStatement", message = "opiSearchBsStepRun")
-    if(type == "T")
+    if(runType == "T")
       ShinySender$push(title = "opiStatement", message = "opiTestBsStepRun")
   }
   # get results from the trial and return if done

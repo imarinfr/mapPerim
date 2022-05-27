@@ -163,7 +163,7 @@ sap <- function(input, output, session) {
     ShinySender$reset()
     ShinyReceiver$reset()
     # initialize server
-    source("modules/server.r", local = TRUE)
+    source("modules/sapServer.r", local = TRUE)
     then(server,
          onFulfilled = function() print("OPI server closed"),
          onRejected = function(e) print(e$message))
