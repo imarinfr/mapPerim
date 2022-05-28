@@ -58,7 +58,7 @@ server <- future({
         while(ShinySender$empty()) Sys.sleep(0.1)
         locs <- receiveCircleLocs(ShinySender$pop()$message)
         if(!is.null(locs)) {
-          setup <- circleSetup("height", appParams, pars, locs)
+          setup <- heightSetup(appParams, pars, locs)
           states <- setup$states
           settings <- setup$settings
           if(!is.null(settings))
@@ -80,15 +80,15 @@ server <- future({
       # go ahead with the step run
       res <- tryCatch({
         # perform step
-        rs <- circleStep("height", states)
+        sr <- heightStep(states, settings)
         # update states and settings
-        states <- rs$states
-        settings <- rs$settings
+        states <- sr$states
+        settings <- sr$settings
         NULL
       }, error = function(e) e$message)
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: test step successful")
-        res <- tryCatch(returnResults(rs$res), error = function(e) e$message)
+        res <- tryCatch(returnHeightResults(sr$res), error = function(e) e$message)
       }
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
@@ -110,7 +110,7 @@ server <- future({
         while(ShinySender$empty()) Sys.sleep(0.1)
         locs <- receiveCircleLocs(ShinySender$pop()$message)
         if(!is.null(locs)) {
-          setup <- circleSetup("circle", appParams, pars, locs)
+          setup <- circleSetup(appParams, pars, locs)
           states <- setup$states
           settings <- setup$settings
           if(!is.null(settings))
@@ -125,29 +125,29 @@ server <- future({
       } else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-    ##########################
-    # OPI height test step run
-    ##########################
+    ###############################
+    # OPI circle perimetry step run
+    ###############################
     if(cmd == "opiCircleStepRun") {
       # go ahead with the step run
       res <- tryCatch({
         # perform step
-        rs <- circleStep("circle", states)
+        sr <- circleStep(states, settings)
         # update states and settings
-        states <- rs$states
-        settings <- rs$settings
+        states <- sr$states
+        settings <- sr$settings
         NULL
       }, error = function(e) e$message)
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: test step successful")
-        res <- tryCatch(returnResults(rs$res), error = function(e) e$message)
+        res <- tryCatch(returnCircleResults(sr$res), error = function(e) e$message)
       }
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-    #####################
-    # OPI height test end
-    #####################
+    ##########################
+    # OPI circle perimetry end
+    ##########################
     if(cmd == "opiCircleEnd") {
       settings <- NULL
       states <- NULL
@@ -164,6 +164,9 @@ globals = list(appParams = appParams,
                parseMessage = parseMessage,
                returnInitResults = returnInitResults,
                receiveCircleLocs = receiveCircleLocs,
+               heightSetup = heightSetup,
+               heightStep = heightStep,
+               returnHeightResults = returnHeightResults,
                circleSetup = circleSetup,
                circleStep = circleStep,
                returnCircleResults = returnCircleResults),

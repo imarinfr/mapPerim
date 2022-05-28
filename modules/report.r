@@ -19,7 +19,7 @@ report <- function(input, output, session) {
   #########
   # outputs
   #########
-  output$plotres <- renderPlot(showPlot(locs(), eye, foveadb, record()))
+  output$plotres <- renderPlot(showPlot(record(), locs()))
   output$textres <- renderUI(HTML(generateReport(record(), res(), nrow(locs()))))
   ########
   # Events
@@ -31,11 +31,9 @@ report <- function(input, output, session) {
       reports <<- getReports(patientTable)
       if(!is.null(reports)) {
         # rearrange and change column names for output
-        reportsOut <- reports[,c("id", "eye", "name", "date", "time", "machine", "algorithm", "grid")]
+        reportsOut <- reports[,c("id", "eye", "name", "date", "time", "testType", "machine")]
         reportsOut$name <- paste(reports$name, reports$surname)
-        # find the output name for grid
-        reportsOut$grid <- lapply(reports$grid, function(gg) grids[[gg]]$name)
-        names(reportsOut) <- c("ID", "Eye", "Name", "Date", "Time", "Device", "Algorithm", "Grid")
+        names(reportsOut) <- c("ID", "Eye", "Name", "Date", "Time", "Type", "Device")
         output$records <- renderDataTable(reportsOut, rownames = FALSE, server = FALSE, selection = "single",
                                           options = list(pageLength = 5, lengthChange = FALSE))
       }
@@ -47,15 +45,11 @@ report <- function(input, output, session) {
       results <- getResults(reports[input$records_rows_selected,])
       record(results$record)
       res(results$res)
-      eye <<- record()$eye
-      ll <- grids[[reports$grid[input$records_rows_selected]]]$locs
-      ll$th <- as.numeric(record()[paste0("l", 1:nrow(ll))])
-      if(eye == "L") ll$x <- -ll$x
-      locs(ll)
-      foveadb <<- record()$foveadb
+      locs(results$locs)
       enable("genpdf")
     } else {
       record(NULL)
+      res(NULL)
       locs(NULL)
       disable("genpdf")
     }
@@ -64,7 +58,8 @@ report <- function(input, output, session) {
   observe({
     tdate <- format(as.Date(record()$date), "%Y%m%d")
     ttime <- gsub(":", "", record()$time)
-    fname <- paste0("results/pdfs/", paste(record()$id, tdate, ttime, sep = "_"), ".pdf")
+    fname <- paste(record()$id, record()$testType, tdate, ttime, sep = "_")
+    fname <- paste0("results/pdfs/", fname, ".pdf")
     savePDF(fname, record(), locs(), res())
     txt <- "The report has been generated as a PDF file and saved in"
     txt <- paste(txt, substr(fname, 4, nchar(fname)))

@@ -110,7 +110,7 @@ testStep <- function(states, settings) {
   }
   th <- settings$finalf(states[[loc]])
   th <- ifelse(th > settings$minstim, settings$minstim, th)
-  th <- ifelse(th < 0, 0, th)
+  th <- ifelse(th < settings$maxstim, settings$maxstim, th)
   done <- settings$stopf(states[[loc]])
   level <- tail(sr$state$stimuli, 1)
   # wait times
@@ -203,3 +203,8 @@ setupNewLocs <- function(states, settings, loc) {
   }
   return(list(states = states, locs = locs))
 }
+# send test results to client
+returnResults <- function(res)
+  ShinyReceiver$push(title = "RESULT",
+                     message = paste(res$loc, res$x, res$y, res$level, res$seen, res$time, res$done,
+                                     res$th, res$trackEvents, res$motorFails, res$pupild, res$onset))

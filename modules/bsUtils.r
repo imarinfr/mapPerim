@@ -1,3 +1,8 @@
+enableBsRunElements <- function()
+  enableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall"))
+disableBsRunElements <- function()
+  disableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall", "save"))
+# parse results
 parseBsResults <- function(received, tt, tp) {
   x <- as.numeric(received[1])
   y <- as.numeric(received[2])
@@ -12,6 +17,7 @@ parseBsResults <- function(received, tt, tp) {
                     trackEvents = trackEvents, motorFails = motorFails,
                     pupild = pupild, tt = tt, tp = tp, onset = onset))
 }
+# generate plot
 bsPlot <- function(res, runParams, xstep1, ystep1) {
   ptcex <- 1
   eye <- runParams$eye
@@ -61,6 +67,7 @@ templateBsPlot <- function(eye, expf = 1.05, lty = 1, lwd = 1,
     l <- l + 10
   }
 }
+# render results
 renderBsResult <- function(trialRes, res) {
   if(is.null(trialRes)) {
     seentxt <- x <- y <- time <- ""
@@ -112,10 +119,7 @@ renderBsResult <- function(trialRes, res) {
   txt <- paste0(txt, "<br/>")
   return(HTML(txt))
 }
-enableBsRunElements <- function()
-  enableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall"))
-disableBsRunElements <- function()
-  disableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall", "save"))
+# compute the location of the blind spot
 computeBsLocation <- function(res) {
   res <- res[,c("x", "y", "seen")]
   # find reversals
@@ -129,6 +133,7 @@ computeBsLocation <- function(res) {
   top <- resy$y[which(diff(resy$seen) == 1) + 1]
   return(data.frame(x = (left + right) / 2, y = (bottom + top) / 2))
 }
+# show results of blind spot test
 popupResults <- function(seen) {
   if(sum(seen) == 0)
     infoMessage(paste("Blind spot test successful: no trials seen out of", length(seen)))

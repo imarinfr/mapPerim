@@ -79,15 +79,15 @@ server <- future({
       # go ahead with the step run
       res <- tryCatch({
         # perform step
-        rs <- testStep(states, settings)
+        sr <- testStep(states, settings)
         # update states and settings
-        states <- rs$states
-        settings <- rs$settings
+        states <- sr$states
+        settings <- sr$settings
         NULL
       }, error = function(e) e$message)
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: test step successful")
-        res <- tryCatch(returnResults(rs$res), error = function(e) e$message)
+        res <- tryCatch(returnResults(sr$res), error = function(e) e$message)
       }
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))

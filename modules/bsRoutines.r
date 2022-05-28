@@ -160,3 +160,8 @@ performTestBsStep <- function(state) {
   if(length(state$seen) == state$reps) state$done <- TRUE
   return(list(state = state, resp = resp))
 }
+# send blind spot search and test results to client
+returnBsResults <- function(res)
+  ShinyReceiver$push(title = "BSRESULT",
+                     message = paste(res$x, res$y, res$seen, res$time, res$done,
+                                     res$trackEvents, res$motorFails, res$pupild, res$onset))

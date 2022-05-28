@@ -10,24 +10,40 @@ receiveCircleLocs <- function(msg) {
   if(length(msg) != 4 * nlocs) return(NULL)
   return(data.frame(x = msg[c(1:nlocs)], y = msg[(nlocs + 1):(2 * nlocs)],
                     size = msg[(2 * nlocs + 1):(3 * nlocs)],
-                    db = msg[(3 * nlocs + 1):(4 * nlocs)]))
+                    th = msg[(3 * nlocs + 1):(4 * nlocs)]))
 }
-# prepare test settings for height estimation and circle perimetry
-circleSetup <- function(type, appParams, pars, locs) {
+# prepare test settings for height estimation
+heightSetup <- function(appParams, pars, locs) {
   # make stimulus helper, locations waves, initial locations, and response window
   makeStimHelper <- function(x, y, size) {  # returns a function of (db,n)
     ff <- function(db, n) db + n
     body(ff) <- substitute({
-      s <- list(x = x, y = y, size = size, level = dbTocd(db),
+      s <- list(x = x, y = y, size = size, level = dbTocd(db, 10000 / pi),
                 duration = appParams$presTime, responseWindow = appParams$respWin)
       class(s) <- "opiStaticStimulus"
       return(s)
     }, list(x = x, y = y, size = size))
     return(ff)
   }
-  if(type == "height") states <- initHeightStates(pars$eye, appParams, locs)
-  if(type == "circle") states <- initCircleStates(pars$eye, pars$nreps, locs, makeStimHelper)
-  settings <- initSettings(type, appParams, pars, locs, makeStimHelper)
+  states <- initHeightStates(pars$eye, appParams, locs)
+  settings <- initHeightSettings(appParams, pars, locs, makeStimHelper)
+  return(list(states = states, settings = settings))
+}
+# prepare test settings for height estimation and circle perimetry
+circleSetup <- function(appParams, pars, locs) {
+  # make stimulus helper, locations waves, initial locations, and response window
+  makeStimHelper <- function(x, y, size) {  # returns a function of (db,n)
+    ff <- function(db, n) db + n
+    body(ff) <- substitute({
+      s <- list(x = x, y = y, size = size, level = dbTocd(db, 10000 / pi),
+                duration = appParams$presTime, responseWindow = appParams$respWin)
+      class(s) <- "opiStaticStimulus"
+      return(s)
+    }, list(x = x, y = y, size = size))
+    return(ff)
+  }
+  states <- initCircleStates(pars$eye, pars$nreps, locs, makeStimHelper)
+  settings <- initCircleSettings(pars, locs)
   return(list(states = states, settings = settings))
 }
 # init states for height estimation perimetry
@@ -37,58 +53,85 @@ initHeightStates <- function(eye, appParams, locs) {
   offset <- 5
   domain <- seq(appParams$maxStim - offset, appParams$minStim + offset)
   # All points used as one.
-  states[[1]]$zest <- ZEST.start(domain = domain,
-                                 prior = prior_pmf(domain, appParams$guess, appParams$priorSd),
-                                 stopType = "N", stopValue = 12,
-                                 minStimulus = appParams$maxStim, maxStimulus = appParams$minStim,
-                                 maxSeenLimit = appParams$maxSeen, minNotSeenLimit = appParams$minNotSeen,
-                                 stimChoice = appParams$stimChoice, makeStim = NULL)
+  states <- ZEST.start(domain = domain,
+                       prior = prior_pmf(domain, appParams$guess, appParams$priorSd),
+                       stopType = "N", stopValue = 12,
+                       minStimulus = appParams$maxStim, maxStimulus = appParams$minStim,
+                       maxSeenLimit = appParams$maxSeen, minNotSeenLimit = appParams$minNotSeen,
+                       stimChoice = appParams$stimChoice, makeStim = NULL)
   return(states)
 }
-# init states for circle perimetry
-initCircleStates <- function(eye, nreps, locs, makeStimHelper) {
-  print("circle states")
-  states <- NULL
-  if(eye == "L") locs$x <- -locs$x
-  for(i in 1:nrow(locs)) {
-    stim <- makeStimHelper(locs$x[i], locs$y[i], locs$size[i])(locs$db[i])
-    states[[i]] <- circle.start(locs$db[i], nreps, stim)
-  }
-  return(states)
-}
-# init states
-initSettings <- function(type, appParams, pars, locs, makeStimHelper) {
+# init height estimation settings
+initHeightSettings <- function(appParams, pars, locs, makeStimHelper) {
   settings <- pars
-  if(type == "height") {
-    settings$stepf <- height.step
-    settings$stopf <- ZEST.stop
-    settings$finalf <- ZEST.final
-  } else {
-    settings$stepf <- circle.step
-    settings$stopf <- circle.stop
-    settings$finalf <- circle.final
-  }
   settings$makeStimHelper <- makeStimHelper
   settings$minstim <- appParams$minStim
   settings$maxstim <- appParams$maxStim
   settings$locs <- locs
+  settings$locs$level <- NA
   settings$locs$seen <- NA
   settings$locs$th <- NA
   return(settings)
 }
+# init states for circle perimetry
+initCircleStates <- function(eye, nreps, locs, makeStimHelper) {
+  states <- NULL
+  if(eye == "L") locs$x <- -locs$x
+  for(loc in 1:nrow(locs))
+    states[[loc]] <- circle.start(locs$x[loc], locs$y[loc], locs$size[loc],
+                                  locs$th[loc], nreps, makeStimHelper)
+  return(states)
+}
+# init circle perimetry settings
+initCircleSettings <- function(pars, locs) {
+  settings <- pars
+  settings$unfinished <- 1:nrow(locs)
+  return(settings)
+}
 # process search step
-circleStep <- function(type, state, settings) {
+heightStep <- function(states, settings) {
   # present stimulus and obtain response
   onset <- format(Sys.time(), "%H:%M:%OS3")
-  if(type == "height")
-    sr <- height.step(state, settings)
-  else
-    sr <- circle.step(state, settings)
+  sr <- height.step(states, settings)
   # wait times
   if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
   else Sys.sleep(500 / 1000) # TODO
-  return(list(state = sr$state, # updated state
-              res = list(x = sr$x, y = sr$y, seen = sr$resp$seen, time = sr$resp$time, done = sr$state$done,
+  # Once all 8 points have been presented, select the 4 more likely to not have damage
+  if(length(sr$state$responses) == 8) {
+    newLocs <- sr$settings$locs[order(sr$settings$locs$th, decreasing = TRUE),]
+    newLocs <- newLocs[order(newLocs$seen, decreasing = TRUE),][1:4,]
+    newLocs$seen <- NA
+    sr$settings$locs <- rbind(sr$settings$locs, newLocs[sample(4),])
+  }
+  return(list(states = sr$state, # updated state
+              settings = sr$settings,
+              res = list(x = sr$x, y = sr$y, seen = sr$resp$seen, time = sr$resp$time,
+                         level = sr$level, th = sr$th, done = ZEST.stop(sr$state),
+                         trackEvents = ifelse(sr$state$machine == "Compass", sr$resp$num_track_events, NA),
+                         motorFails = ifelse(sr$state$machine == "Compass", sr$resp$num_motor_fails, NA),
+                         pupild = ifelse(sr$state$machine == "Compass", sr$resp$pupil_diam, NA),
+                         onset = onset)))
+}
+# process search step
+circleStep <- function(states, settings) {
+  # choose next location to test by growth pattern wave
+  if(length(settings$unfinished) == 1)
+    loc <- settings$unfinished
+  else
+    loc <- sample(settings$unfinished, 1)
+  # present stimulus and obtain response
+  onset <- format(Sys.time(), "%H:%M:%OS3")
+  sr <- circle.step(states[[loc]])
+  states[[loc]] <- sr$state
+  if(circle.stop(states[[loc]]))
+    settings$unfinished <- settings$unfinished[-which(settings$unfinished == loc)]
+  # wait times
+  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
+  else Sys.sleep(500 / 1000) # TODO
+  return(list(states = states, # updated state
+              settings = settings,
+              res = list(x = sr$state$x, y = sr$state$y, seen = sr$resp$seen, time = sr$resp$time,
+                         level = circle.final(sr$state), th = sr$state$level, done = circle.stop(sr$state),
                          trackEvents = ifelse(sr$state$machine == "Compass", sr$resp$num_track_events, NA),
                          motorFails = ifelse(sr$state$machine == "Compass", sr$resp$num_motor_fails, NA),
                          pupild = ifelse(sr$state$machine == "Compass", sr$resp$pupil_diam, NA),
@@ -96,27 +139,27 @@ circleStep <- function(type, state, settings) {
 }
 # Height estimation step
 height.step <- function(state, settings) {
-  idx <- which(is.na(settings$locs$seen))[1]
-  state$makeStim <- settings$makeStimHelper(loc$x[idx], loc$y[idx], loc$size[idx])
-  print(state)
-  sr <- tryCatch(settings$stepf(state), error = function(e) NULL)
-  state <- sr$state
-  th <- settings$finalf(state)
+  locs <- settings$locs
+  idx <- which(is.na(locs$seen))[1]
+  state$makeStim <- settings$makeStimHelper(locs$x[idx], locs$y[idx], locs$size[idx])
+  sr <- ZEST.step(state)
+  th <- ZEST.final(sr$state)
   th <- ifelse(th > settings$minstim, settings$minstim, th)
-  th <- ifelse(th < 0, 0, th)
-  settings$locs$seen <- sr$resp$seen
-  settings$locs$th <- th
-  if(all(!is.na(settings$locs$seen))) {
-    newLocs <- settings$locs[order(settings$locs$th, decreasing = TRUE),]
-  }
-  return(list(state = state, resp = sr$resp))
+  th <- ifelse(th < settings$maxstim, settings$maxstim, th)
+  level <- tail(sr$state$stimuli, 1)
+  settings$locs$level[idx] <- level
+  settings$locs$seen[idx] <- sr$resp$seen
+  settings$locs$th[idx] <- th
+  return(list(x = locs$x[idx], y = locs$y[idx], level = level, th = th,
+              state = sr$state, settings = settings, resp = sr$resp))
 }
 # Circle algorithm routines
-circle.start <- function(level, nreps, stim) {
+circle.start <- function(x, y, size, th, nreps, makeStimHelper) {
+  stim <- makeStimHelper(x, y, size)(th)
   return(list(
-    level = level,
-    nreps = nreps,
+    x = x, y = y, size = size, level = th,
     stim = stim,
+    nreps = nreps,
     responses = NULL))
 }
 circle.step <- function(state) {
@@ -125,6 +168,15 @@ circle.step <- function(state) {
   return(list(state = state, resp = resp))
 }
 circle.stop <- function(state)
-  return(any(state$seen) || length(state$responses) == state$reps)
+  return(length(state$responses) == state$nreps)
 circle.final <- function(state)
-  return(sum(!state$responses))
+  return(sum(state$responses) / length(state$responses))
+# send test results to client
+returnHeightResults <- function(res)
+  ShinyReceiver$push(title = "HEIGHTRESULT",
+                     message = paste(res$x, res$y, res$seen, res$time, res$level, res$th, res$done,
+                                     res$trackEvents, res$motorFails, res$pupild, res$onset))
+returnCircleResults <- function(res)
+  ShinyReceiver$push(title = "CIRCLERESULT",
+                     message = paste(res$x, res$y, res$seen, res$time, res$level, res$th, res$done,
+                                     res$trackEvents, res$motorFails, res$pupild, res$onset))

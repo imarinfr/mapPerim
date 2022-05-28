@@ -12,13 +12,15 @@ circleUI <- function(id) {
       ),
       column(4,
         fluidRow(
-          column(4, numericInput(ns("dbdiff"), "\u0394dB", value = 5)),
-          column(4, numericInput(ns("gh"), "GH", value = 0)),
-          column(4, numericInput(ns("nreps"), "Reps", value = 2))
-       ),
-       fluidRow(
-         column(7, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0)),
-         column(5, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On"))
+         column(7, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
+        ),
+        fluidRow(
+          column(5, numericInput(ns("nreps"), "Reps", value = 2)),
+          column(7, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
+        ),
+        fluidRow(
+          column(5, numericInput(ns("ddb"), "\u0394dB", value = 5)),
+          column(5, numericInput(ns("gh"), "GH", value = 0))
         )
       ),
       column(5,
@@ -61,9 +63,6 @@ circleUI <- function(id) {
     fluidRow(br(),
       column(8, plotOutput(ns("plotres"))),
       column(4, htmlOutput(ns("textres")))
-    ),
-    fluidRow(br(),
-      column(8, align = "center", disabled(actionButton(ns("TODO"), label = "TODO", width = "30%"))),
     )
   )
 }
@@ -72,12 +71,14 @@ circle <- function(input, output, session) {
   ns <- session$ns
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = NA, bs = NA, prl = NA, onh = NA))
+  runParams <- reactiveVal(list(eye = "R", bs = data.frame(x = 15, y = -3),
+                                prl = data.frame(x = 0, y = 0),
+                                onh = data.frame(x = 15, y = -3)))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
   runType <- NULL
-  res <- reactiveVal(NULL)
+  res <- NULL
   locs <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
@@ -87,8 +88,8 @@ circle <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(circlePlot(res(), patient(), runParams()$eye))
-  output$textres <- renderUI(renderCircleResult(resTrial(), res()))
+  output$plotres <- renderPlot(circleResPlot(locs(), runParams(), runType, input$nreps))
+  output$textres <- renderUI(renderCircleResult(resTrial(), res, nrow(locs()), runType))
   ##############
   # main control
   ##############
@@ -212,7 +213,7 @@ circle <- function(input, output, session) {
   observe({
     statement <- paste("opiHeightInit", runParams()$eye)
     ShinySender$push(title = "opiStatement", message = statement)
-    locs(generateHeightTestLocations(input$size1, appParams$guess))
+    locs(generateHeightTestLocations(input$size1, appParams$guess, runParams()))
     sendCircleLocs(locs())
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
@@ -259,8 +260,7 @@ circle <- function(input, output, session) {
     locs(generateCircleTestLocations(input$radius1, input$radius2, input$radius3,
                                      input$n1, input$n2, input$n3,
                                      input$size1, input$size2, input$size3,
-                                     runParams()$bs$x, runParams()$bs$y,
-                                     patient()$age, input$gh - input$dbdiff))
+                                     runParams(), patient()$age, input$gh - input$ddb))
     sendCircleLocs(locs())
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
@@ -292,6 +292,13 @@ circle <- function(input, output, session) {
       getTrialResults()
       state <<- "run"
     }
+    if(runType == "H") finishHeightRun()
+    if(runType == "C")
+      showModal(modalDialog(
+        textInput(ns("comments"), "Comments", value = input$comments),
+        title = "The test finished successfully", "Press save to continue",
+        footer = tagList(actionButton(ns("save"), "Save"))
+      ))
     msg("Finished")
     running <<- FALSE
     finished(FALSE)
@@ -301,6 +308,13 @@ circle <- function(input, output, session) {
     signalEndOfTest(appParams$machine)
     msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
   }) %>% bindEvent(finished(), ignoreInit = TRUE)
+  # save results
+  observe({
+    saveResults()
+    newReports(TRUE)
+    msg("Results have been saved")
+    removeModal()
+  }) %>% bindEvent(input$save, ignoreInit = TRUE)
   ##################
   # Control routines
   ##################
@@ -313,11 +327,15 @@ circle <- function(input, output, session) {
   }
   # get results from the trial and return if done
   getTrialResults <- function() {
-    resTrial(readResults())
+    readResults()
     if(!is.null(resTrial())) {
-      if(resTrial()$done) {
-        running <<- FALSE
+      if(runType == "H" && resTrial()$done) {
         finished(TRUE)
+        running <<- FALSE
+      }
+      if(runType == "C" && all(locs()$done)) {
+        finished(TRUE)
+        running <<- FALSE
       }
     }
   }
@@ -333,14 +351,16 @@ circle <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
-      if(length(received) == 9)
-        resReceived <- parseCircleResults(received, tt, tp)
+      if(length(received) == 11)
+        resReceived <- parseCircleResults(runType, received, tt, tp)
       else
         msg(errortxt("Wrong number of parameters received"))
-      if(!is.null(resReceived))
-        res(rbind(res(), resReceived))
+      if(!is.null(resReceived)) {
+        updateLocations(resReceived)
+        res <<- rbind(res, resReceived)
+      }
     } else  msg(errortxt(msgtxt$message))
-    return(resReceived)
+    resTrial(resReceived)
   }
   ##########
   # Routines
@@ -353,6 +373,45 @@ circle <- function(input, output, session) {
     # reset time counters
     tp0 <<- tt <<- tp <<- 0
     tt0 <<- Sys.time()
-    res(NULL)
+    res <<- NULL
+  }
+  updateLocations <- function(resReceived) {
+    ll <- locs()
+    idx <- which(ll$x == resReceived$x & ll$y == resReceived$y)
+    ll$level[idx] <- resReceived$level
+    ll$th[idx] <- resReceived$th
+    ll$seen[idx] <- resReceived$seen
+    ll$done[idx] <- resReceived$done
+    locs(ll)
+  }
+  finishHeightRun <- function() {
+    mgh <- mean(getMeanNormalSensitivity(locs(), patient()$age))
+    gh <- round(tail(res$th, 1) - mgh, 1)
+    infoMessage(paste("The ZEST returned a sensitivity of", round(tail(res$th, 1), 1),
+                      "dB, so the estimated height is", gh, "dB"))
+    updateNumericInput("gh", session = session, value = gh)
+  }
+  saveResults <- function() {
+    systime  <- Sys.time()
+    tdate    <- format(systime, "%Y-%m-%d")
+    ttime    <- format(systime, "%H:%M:%S")
+    # if patient folder does not exist, then create
+    dir.create("results/", showWarnings = FALSE) # create directories if they do not exist
+    dir.create(paste0("results/logs/"), showWarnings = FALSE)
+    fid <- paste(as.character(patient()$id), "circle", sep = "_")
+    # save log first
+    fnamelog <- paste0("results/logs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".csv")
+    fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
+    fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
+    fname <- paste0("results/", fid, ".csv")
+    dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$nreps, input$gh,
+                               input$ddb, input$tracking, tdate, ttime, input$comments, res)
+    # if file exist, append result
+    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    # save test results for the patient and generate pdf
+    write.csv(res, file = fnamelog, row.names = FALSE)
+    write.csv(locs()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(dat, file = fname, row.names = FALSE)
+    savePDFCircle(fnamePdf, tail(dat, 1), locs(), res)
   }
 }

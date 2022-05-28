@@ -13,7 +13,6 @@ library(promises)
 library(psyphy)
 library(deldir)
 library(visualFields)
-library(pracma)
 # prepare to run processes in parallel
 plan(multisession, split = TRUE)
 # remove all threads at the end of all things

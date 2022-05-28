@@ -73,14 +73,14 @@ server <- future({
       # go ahead with the step run
       res <- tryCatch({
         # perform step
-        rs <- searchBsStep(state)
+        sr <- searchBsStep(state)
         # update state
-        state <- rs$state
+        state <- sr$state
         NULL
       }, error = function(e) e$message)
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: search blind spot step successful")
-        res <- tryCatch(returnBsResults(rs$res), error = function(e) e$message)
+        res <- tryCatch(returnBsResults(sr$res), error = function(e) e$message)
       }
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
@@ -115,14 +115,14 @@ server <- future({
       # go ahead with the step run
       res <- tryCatch({
         # perform step
-        rs <- testBsStep(state)
+        sr <- testBsStep(state)
         # update state
-        state <- rs$state
+        state <- sr$state
         NULL
       }, error = function(e) e$message)
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: test blind spot step successful")
-        res <- tryCatch(returnBsResults(rs$res), error = function(e) e$message)
+        res <- tryCatch(returnBsResults(sr$res), error = function(e) e$message)
       }
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))

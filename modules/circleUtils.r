@@ -1,90 +1,135 @@
+enableCircleRunElements <- function()
+  enableElements(c("close", "height", "circle", "nreps", "ddb", "gh", "target", "tracking", "radius1", "radius2", "radius3", "n1", "n2", "n3", "size1", "size2", "size3"))
+disableCircleRunElements <- function()
+  disableElements(c("close", "height", "circle", "nreps", "ddb", "gh", "target", "tracking", "radius1", "radius2", "radius3", "n1", "n2", "n3", "size1", "size2", "size3"))
 # generate test locations for height estimate
-generateHeightTestLocations <- function(size, est) {
+generateHeightTestLocations <- function(size, est, runParams) {
+  eye <- runParams$eye
+  bsx <- runParams$bs$x
+  bsy <- runParams$bs$y
   r <- 6
   ang <- pi / 180 * c(0, 180, 90, 270, 45, 135, 225, 315)
-  return(data.frame(x = round(r * cos(ang), 2), y = round(r * sin(ang), 2),
-                    size = size, db = est))
+  locs <- data.frame(x = round(r * cos(ang) + bsx, 2), y = round(r * sin(ang) + bsy, 2),
+                     size = size, level = NA, th = round(est, 1), seen = NA, done = FALSE)
+  if(eye == "L") locs$x <- -locs$x
+  return(locs)
 }
 # generate test locations for height estimate
-generateCircleTestLocations <- function(r1, r2, r3, n1, n2, n3, s1, s2, s3, bsx, bsy, age, ddb) {
+generateCircleTestLocations <- function(r1, r2, r3, n1, n2, n3, s1, s2, s3, runParams, age, ddb) {
+  eye <- runParams$eye
+  bsx <- runParams$bs$x
+  bsy <- runParams$bs$y
   # we generate locations on a polygon with separation approx sep between points
-  ang1 <- seq(-pi, pi, length.out = n1 + 1)[1:n1]
-  ang2 <- seq(-pi, pi, length.out = n2 + 1)[1:n2]
-  ang3 <- seq(-pi, pi, length.out = n1 + 1)[1:n3]
-  x <- round(c(r1 * cos(ang1), r2 * cos(ang2), r3 * cos(ang3)) + bsx, 2)
-  y <- round(c(r1 * sin(ang1), r2 * sin(ang2), r3 * sin(ang3)) + bsy, 2)
-  locs <- data.frame(x = x, y = y, size = c(rep(s1, n1), rep(s2, n2), rep(s3, n3)))
-  return(getMeanNormalSensitivity(locs, age, ddb))
+  ang1 <- ang2 <- ang3 <- NULL
+  if(n1 > 0) ang1 <- seq(-pi, pi, length.out = n1 + 1)[1:n1]
+  if(n2 > 0) ang2 <- seq(-pi, pi, length.out = n2 + 1)[1:n2]
+  if(n3 > 0) ang3 <- seq(-pi, pi, length.out = n3 + 1)[1:n3]
+  r <- c(rep(r1, n1), rep(r2, n2), rep(r3, n3))
+  ang <- c(ang1, ang2, ang3)
+  locs <- data.frame(x = round(r * cos(ang) + bsx, 2),
+                     y = round(r * sin(ang) + bsy, 2),
+                     size = c(rep(s1, n1), rep(s2, n2), rep(s3, n3)))
+  locs$level <- NA
+  locs$th <- round(getMeanNormalSensitivity(locs, age) + ddb, 1)
+  locs$seen <- NA
+  locs$done <- FALSE
+  if(eye == "L") locs$x <- -locs$x
+  return(locs)
 }
 # get mean normal sensitivity
-getMeanNormalSensitivity <- function(locs, age, ddb) {
+getMeanNormalSensitivity <- function(locs, age) {
   coords <- locmaps$p24d2$coord
   coords$s <- c(normvals$sunyiu_24d2$agem$model(age))
   coords <- coords[!is.na(coords$s),]
-  x <- sort(coords$x)
-  y <- sort(coords$y)
-  mgrid <- meshgrid(x, y)
-  s <- matrix(NA, nrow = length(x), ncol = length(y))
-  for(i in 1:length(x)) for(j in 1:length(y)) {
-    idx <- which(coords$x == x[i] & coords$y == y[j])
-    if(length(idx) > 0) s[i,j] <- coords$s[idx]
+  th <- rep(NA, nrow(locs))
+  for(i in 1:nrow(locs)) {
+    dist <- sqrt((locs$x[i] - coords$x)^2 + (locs$y[i] - coords$y)^2)
+    idx <- order(dist)[1:4]
+    dist <- dist[idx]
+    s <- coords$s[idx]
+    if(any(dist == 0) || sum(dist <= 6) < 2)
+      th[i] <- s[which.min(dist)]
+    else
+      th[i] <- weighted.mean(s, 1 / dist)
   }
-  locs$db <- interp2(x, y, s, locs$x, locs$y, method = "linear")
-  idx <- which(is.na(locs$db))
-  if(length(idx) > 0) for(i in idx)
-    locs$db[i] <- coords$s[which.min((locs$x[i] - coords$x)^2 + (locs$y[i] - coords$y)^2)]
-  locs$db <- round(locs$db + ddb, 1)
-  return(locs)
+  return(th)
 }
 # send generated circle locations
 sendCircleLocs <- function(locs) {
-  msg <- paste(c(nrow(locs), locs$x, locs$y, locs$size, locs$db), collapse = " ")
+  msg <- paste(c(nrow(locs), locs$x, locs$y, locs$size, locs$th), collapse = " ")
   ShinySender$push(title = "locs", message = msg)
 }
 # parse results
-parseCircleResults <- function(received, tt, tp) {
+parseCircleResults <- function(runType, received, tt, tp) {
   x <- as.numeric(received[1])
   y <- as.numeric(received[2])
   seen <- as.logical(received[3])
   time <- as.numeric(received[4])
-  done <- as.logical(received[5])
-  trackEvents <- ifelse(appParams$machine == "Compass", as.numeric(received[6]), NA)
-  motorFails <- ifelse(appParams$machine == "Compass", as.numeric(received[7]), NA)
-  pupild <- ifelse(appParams$machine == "Compass", as.numeric(received[8]), NA)
-  onset <- received[9]
-  return(data.frame(x = x, y = y, seen = seen, time = time, done = done,
-                    trackEvents = trackEvents, motorFails = motorFails,
+  level <- as.numeric(received[5])
+  th <- as.numeric(received[6])
+  done <- as.logical(received[7])
+  trackEvents <- ifelse(appParams$machine == "Compass", as.numeric(received[8]), NA)
+  motorFails <- ifelse(appParams$machine == "Compass", as.numeric(received[9]), NA)
+  pupild <- ifelse(appParams$machine == "Compass", as.numeric(received[10]), NA)
+  onset <- received[11]
+  return(data.frame(x = x, y = y, seen = seen, time = time, level = level, th = th,
+                    done = done, trackEvents = trackEvents, motorFails = motorFails,
                     pupild = pupild, tt = tt, tp = tp, onset = onset))
 }
-# plot results from circle perimetry
-circlePlot <- function(res, patient, eye) {
-  ptcex <- 1
-  if(is.na(eye)) eye <- "R" # default, but once initialized, then the correct eye will be used
-  if(eye == "R") {
-    bscx <- patient$odbscx
-    bscy <- patient$odbscy
-  } else {
-    bscx <- -patient$osbscx
-    bscy <- patient$osbscy
+# generate the plot with results
+circleResPlot <- function(locs, runParams, runType, nreps) {
+  ellipseColor <- "gray92"
+  eye <- runParams$eye
+  if(eye == "R") bscx <- runParams$bs$x
+  else bscx <- -runParams$bs$x
+  bscy <- runParams$bs$y
+  templatePlotCircle(eye)
+  draw.ellipse(bscx, bscy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
+  if(!is.null(locs)) {
+    if(runType == "H") heightPlot(locs, eye)
+    if(runType == "C") circlePlot(locs, eye, nreps)
   }
-  templateCirclePlot(eye)
-  points(bscx, bscy, pch = 21, cex = 3 * ptcex, col = "gray75", bg = "gray75")
-  if(!is.null(res)) {
-    # show current result
-    if(eye == "L") res$x <- -res$x
-    points(res$x[res$seen], res$y[res$seen], pch = 21, cex = ptcex, col = "black", bg = "white")
-    points(res$x[!res$seen], res$y[!res$seen], pch = 21, cex = ptcex, col = "black", bg = "black")
+}
+# plot results from circle perimetry
+heightPlot <- function(locs, eye) {
+  cexSmall <- 0.5
+  cols <- rep("gray25", nrow(locs))
+  cols[!locs$seen] <- "red"
+  if(eye == "L") locs$x <- -locs$x
+  isna <- is.na(locs$seen)
+  if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
+  if(any(!isna)) text(locs$x[!isna], locs$y[!isna], locs$level[!isna], col = cols, font = 2)
+}
+# plot results from circle perimetry
+circlePlot <- function(locs, eye, nreps) {
+  cexSmall <- 0.5
+  cexMedium <- 0.75
+  cexBig <- 1.25
+  if(eye == "L") locs$x <- -locs$x
+  isna <- is.na(locs$seen)
+  if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
+  if(any(!isna)) {
+    seen <- !isna & !is.na(locs$level) & locs$level == 1
+    notSeen <- !isna & !is.na(locs$level) & locs$level < 1
+    if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray25")
+    if(any(notSeen)) {
+      locs <- locs[notSeen,]
+      done <- locs$done
+      cols <- rep("#FDAE61", nrow(locs))
+      cols[locs$level == 0] <- "#A50026"
+      points(locs$x[!done], locs$y[!done], pch = 19, cex = cexMedium,  col = cols[!done])
+      points(locs$x[done], locs$y[done], pch = 19, cex = cexBig,  col = cols[done])
+    }
   }
 }
 # template of the plot to show
-templateCirclePlot <- function(eye, expf = 1.05, lty = 1, lwd = 1,
-                           bg = "white", ps = 9, linCol = "lightgray",
-                           new = FALSE) {
+templatePlotCircle <- function(eye, xlim = c(-5, 30), ylim = c(-20, 15),
+                               expf = 1.05, lty = 1, lwd = 1,
+                               bg = "white", ps = 9, linCol = "lightgray",
+                               new = FALSE) {
   rad <- 1.5
   par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "R") xlim <- c(-5, 30)
-  else xlim <- c(-30, 5)
-  ylim <- c(-20, 15)
+  if(eye == "L") xlim <- xlim[2:1]
   r <- 30
   plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
        axes = FALSE, ann = FALSE, bty = "n")
@@ -110,12 +155,15 @@ templateCirclePlot <- function(eye, expf = 1.05, lty = 1, lwd = 1,
     l <- l + 10
   }
 }
-renderCircleResult <- function(trialRes, res) {
+# render results
+renderCircleResult <- function(trialRes, res, npoints, runType) {
   if(is.null(trialRes)) {
-    seentxt <- x <- y <- time <- ""
+    seentxt <- level <- x <- y <- time <- ""
   } else {
     x <- trialRes$x
     y <- trialRes$y
+    if(runType == "C") level <- trialRes$th
+    if(runType == "H") level <- trialRes$level
     time <- trialRes$time
     seen <- trialRes$seen
     seentxt <- paste("Stimulus")
@@ -126,11 +174,13 @@ renderCircleResult <- function(trialRes, res) {
   }
   if(is.null(res)) {
     rtsd <- rtm <- ""
-    npres <- nseen <- fp <- fpt <- fpp <- fn <- fnt <- fnp <- 0
+    nfinished <- npres <- nseen <- fp <- fpt <- fpp <- fn <- fnt <- fnp <- 0
     tttxt <- tptxt <- "00:00"
   } else {
     npres <- length(res$seen)
-    nseen <- sum(res$seen)
+    nfinished <- sum(res$done)
+    if(runType == "C") nseen <- sum(res$level > 0)
+    if(runType == "H") nseen <- sum(res$seen)
     # compute response time SD and mean
     rt <- res$time[res$seen == TRUE]
     if(length(rt) > 1) { # can only calculate SD if there are more than 2 response times available
@@ -143,25 +193,51 @@ renderCircleResult <- function(trialRes, res) {
   }
   if(x != "") x <- paste(x, "degrees")
   if(y != "") y <- paste(y, "degrees")
+  if(level != "") level <- paste(level, "dB")
   if(rtm != "") rtm <- paste(rtm, "ms")
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # get state text
   txt <- paste("<strong>Stimulus x:</strong>", x, "<br/>")
   txt <- paste(txt, "<strong>Stimulus y:</strong>", y, "<br/>")
+  txt <- paste(txt, "<strong>Level:</strong>", level, "<br/><br/>")
   txt <- paste0(txt, seentxt, "<br/><br/>")
   # Response Times
   txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
   txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
   # Progress
   txt <- paste(txt, "<strong>Seen:</strong>", nseen, "<br/>")
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/><br/>")
+  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
+  if(!is.null(runType) && runType == "C") {
+    txt <- paste(txt, "<strong>Finished:</strong>", nfinished, "of", npoints)
+    txt <- paste0(txt, " (", round(100 * nfinished / npoints), "%)<br/><br/>")
+  } else txt <- paste0(txt, "<br/><br/><br/>")
   # test time and pause time
   txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
   txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
   txt <- paste0(txt, "<br/>")
   return(HTML(txt))
 }
-enableCircleRunElements <- function()
-  enableElements(c("close", "height", "circle", "db", "target", "tracking", "radius1", "radius2", "radius3", "sep1", "sep2", "sep3", "size1", "size2", "size3"))
-disableCircleRunElements <- function()
-  disableElements(c("close", "height", "circle", "db", "target", "tracking", "radius1", "radius2", "radius3", "sep1", "sep2", "sep3", "size1", "size2", "size3"))
+# prepare results to save
+prepareToSaveCircle <- function(patient, appParams, runParams, nreps, gh, ddb, tracking, tdate, ttime, comments, res) {
+  dat <- data.frame(id = patient$id, eye = runParams$eye, date = tdate, time = ttime,
+                    testType = "circle", machine = appParams$machine, age = patient$age,
+                    type = patient$type, nreps = nreps, gh = gh, dbOffset = ddb,
+                    presTime = appParams$presTime, respWin = appParams$respWin,
+                    guess = appParams$guess, priorSd = appParams$priorSd, tracking = tracking,
+                    prlx = runParams$prl$x, prly = runParams$prl$y,
+                    onhx = runParams$onh$x, onhy = runParams$onh$y,
+                    bscx = ifelse(runParams$eye == "R", patient$odbscx, patient$osbscx),
+                    bscy = ifelse(runParams$eye == "R", patient$odbscy, patient$osbscy),
+                    npres = NA, respTimeMean = NA, respTimeSd = NA,
+                    duration = NA, pause = NA, comments = comments)
+  # test and pause time
+  dat$duration <- secsToMins(res$tt[length(res$tt)])
+  dat$pause <- secsToMins(res$tp[length(res$tp)])
+  # compute response time SD and mean
+  rt <- res$time[which(res$type == "N" & res$seen == TRUE)]
+  dat$respTimeMean <- round(mean(rt))
+  dat$respTimeSd <- round(sd(rt))
+  # number of presentations and responses below 150 ms and above 600 ms
+  dat$npres <- sum(res$type == "N")
+  return(dat)
+}

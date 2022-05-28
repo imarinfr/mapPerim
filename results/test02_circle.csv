@@ -1,0 +1,3 @@
+"id","eye","date","time","testType","machine","age","type","nreps","gh","dbOffset","presTime","respWin","guess","priorSd","tracking","prlx","prly","onhx","onhy","bscx","bscy","npres","respTimeMean","respTimeSd","duration","pause","comments"
+"test02","R","2022-05-28","19:03:25","circle","SimHenson","95","GOW","2","1.4","5","200","1500","25","6","On","0","0","0","0","12","-1","0",NA,NA,"02:12","00:00","comment"
+"test02","R","2022-05-28","21:41:21","circle","SimHenson","95","GOW","2","0.5","5","200","1500","25","6","On","0","0","0","0","12","-1","0","NaN",NA,"02:10","00:00",""

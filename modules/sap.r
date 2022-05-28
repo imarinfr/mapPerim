@@ -55,7 +55,9 @@ sap <- function(input, output, session) {
   # results
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = NA, bs = NA, prl = NA, onh = NA))
+  runParams <- reactiveVal(list(eye = "R", bs = data.frame(x = 15, y = -3),
+                                prl = data.frame(x = 0, y = 0),
+                                onh = data.frame(x = 15, y = -3)))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
@@ -73,7 +75,7 @@ sap <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(resPlot(resTrial(), locs(), runParams()$eye, foveadb(), patient()))
+  output$plotres <- renderPlot(sapResPlot(resTrial(), locs(), runParams(), foveadb()))
   output$textres <- renderUI(renderResult(resTrial(), res, nrow(locs())))
   ##############
   # main control
@@ -84,11 +86,11 @@ sap <- function(input, output, session) {
     req(running)
     if(state == "run") { # run trial
       trialType <<- checkTrialType()
-      success <- runStep(trialType)
+      success <- runStep()
       lastTrialType <<- trialType
       state <<- "read"
     } else { # read results
-      getTrialResults(trialType)
+      getTrialResults()
       state <<- "run"
     }
   })
@@ -117,7 +119,7 @@ sap <- function(input, output, session) {
   # confirm terminate test?
   observe({ # terminate test
     if(state == "read") { # read results
-      getTrialResults(trialType)
+      getTrialResults()
       state <<- "run"
     }
     msg(errortxt("Test run stopped"))
@@ -283,7 +285,7 @@ sap <- function(input, output, session) {
   observe({
     req(finished())
     if(state == "read") { # read results
-      getTrialResults(trialType)
+      getTrialResults()
       state <<- "run"
     }
     msg("Finished")
@@ -326,42 +328,42 @@ sap <- function(input, output, session) {
     if(fn) return("FN")
   }
   # run trial step
-  runStep <- function(type) {
-    if(type == "F" || type == "N") {
+  runStep <- function() {
+    if(trialType == "F" || trialType == "N") {
       ShinySender$push(title = "opiStatement", message = "opiTestStepRun")
     }
-    if(type == "FP") {
+    if(trialType == "FP") {
       pars <- falsePositivePars(locs(), runParams()$eye)
       statement <- paste("opiTestCatchTrial", pars$loc, pars$x, pars$y, pars$db)
       ShinySender$push(title = "opiStatement", message = statement)
     }
-    if(type == "FN") {
+    if(trialType == "FN") {
       pars <- falseNegativePars(locs(), res, runParams()$eye)
       if(!is.null(pars)) {
         statement <- paste("opiTestCatchTrial", pars$loc, pars$x, pars$y, pars$db)
         ShinySender$push(title = "opiStatement", message = statement)
-      } else ShinyReceiver$push("FN", "No suitable locations for FN catch trial. Moving on")
+      } # no suitable locations for FN catch trial. Moving on.
     }
   }
   # get results from the trial and return if done
-  getTrialResults <- function(type) {
-    readResults(type)
+  getTrialResults <- function() {
+    readResults()
     if(!is.null(resTrial())) {
-      if(type == "F" && resTrial()$done) {
+      if(trialType == "F" && resTrial()$done) {
         finished(TRUE)
         running <<- FALSE
       }
-      if(type == "N" && all(locs()$done)) {
+      if(trialType == "N" && all(locs()$done)) {
         finished(TRUE)
         running <<- FALSE
       }
     }
   }
   # read results
-  readResults <- function(type) {
+  readResults <- function() {
     resReceived <- NULL
     # update times
-    if(type != "F") {
+    if(runType != "F") {
       tt <<- tt + as.numeric(difftime(Sys.time(), tt0, units = "secs"))
       tt0 <<- Sys.time()
     }
@@ -372,13 +374,13 @@ sap <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 12)
-        resReceived <- parseResults(received, type, tt, tp)
+          resReceived <- parseResults(received, trialType, tt, tp)
       else msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived)) {
         res <<- rbind(res, resReceived)
-        if(type == "F") # update results
+        if(trialType == "F") # update results
           foveadb(resReceived$th)
-        else if(type == "N")
+        else if(trialType == "N")
           updateLocations(resReceived)
       }
     } else if(msgtxt$title != "FN") msg(errortxt(msgtxt$message))
@@ -424,21 +426,20 @@ sap <- function(input, output, session) {
     # if patient folder does not exist, then create
     dir.create("results/", showWarnings = FALSE) # create directories if they do not exist
     dir.create(paste0("results/logs/"), showWarnings = FALSE)
-    fid <- paste(as.character(patient()$id), input$grid, sep = "_")
+    fid <- paste(as.character(patient()$id), "sap", sep = "_")
     # save log first
     fnamelog <- paste0("results/logs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    ll <- locs()
-    dat <- prepareToSave(patient(), appParams, input$algorithm, input$grid, runParams(),
-                         input$tracking, tdate, ttime, input$comments, res, foveadb(), ll)
+    dat <- prepareToSaveSap(patient(), appParams, input$algorithm, input$grid, runParams(),
+                         input$tracking, tdate, ttime, input$comments, res, foveadb())
     # if file exist, append result
     if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(ll[,c("x", "y", "w", "th")], file = fnamelocs, row.names = FALSE)
+    write.csv(locs()[,c("x", "y", "w", "th")], file = fnamelocs, row.names = FALSE)
     write.csv(dat, file = fname, row.names = FALSE)
-    savePDF(fnamePdf, tail(dat, 1), ll, res)
+    savePDFSap(fnamePdf, tail(dat, 1), locs(), res)
   }
 }
