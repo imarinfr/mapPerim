@@ -1,3 +1,4 @@
+library(visualFields)
 source("modules/serverUtils.r", local = TRUE)
 source("modules/circleRoutines.r", local = TRUE)
 # test server
@@ -170,4 +171,4 @@ globals = list(appParams = appParams,
                circleSetup = circleSetup,
                circleStep = circleStep,
                returnCircleResults = returnCircleResults),
-packages = c("OPI", "deldir"))
+packages = c("OPI", "deldir", "visualFields"))

@@ -92,8 +92,7 @@ testStep <- function(states, settings) {
   states[[loc]]$makeStim <- settings$makeStimHelper(settings$x[loc], settings$y[loc])
   # present stimulus and obtain response
   onset <- format(Sys.time(), "%H:%M:%OS3")
-  sr <- tryCatch(settings$stepf(states[[loc]]), error = function(e) NULL)
-  if(is.null(sr)) return(NULL)
+  sr <- settings$stepf(states[[loc]])
   if(sr$resp$seen & substr(settings$machine, 1, 3) == "Sim")
     sr$resp$time <- round(runif(1, 300, settings$respWin))
   states[[loc]] <- sr$state # update state

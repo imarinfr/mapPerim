@@ -1,0 +1,2 @@
+"id","eye","date","time","testType","machine","age","type","grid","algorithm","size","presTime","respWin","minStim","maxStim","stopType","stopValue","maxSeen","minNotSeen","stimChoice","guess","priorSd","tracking","prlx","prly","onhx","onhy","bscx","bscy","fp","fpt","fpr","fn","fnt","fnr","npres","respTimeMean","respTimeSd","duration","pause","comments","foveadb"
+"test03","R","2022-05-28","23:18:14","sap","SimHenson",45,"Sorcerer","p24d2","ZEST",0.43,200,1500,50,15,"S",2,2,2,"mean",25,6,"On",0,0,0,0,12,-3.5,0,6,0,0,5,0,172,941,349,"01:36","00:00","",NA

@@ -5,6 +5,7 @@
 searchBsSetup <- function(appParams, pars) {
   state <- pars
   state$machine <- appParams$machine
+  state$respWin <- appParams$respWin
   state$makeStimHelper <- function(x, y) {  # returns a function of (n)
     ff <- function(n) n
     body(ff) <- substitute({
@@ -45,6 +46,8 @@ performSearchBsStep <- function(state) {
   y <- state$locs$y[idx]
   stim <- state$makeStimHelper(ifelse(state$eye == "R", x, -x), y)(0)
   resp <- opiPresent(stim)
+  if(resp$seen & substr(state$machine, 1, 3) == "Sim")
+    resp$time <- round(runif(1, 300, state$respWin))
   # patch: simulation for testing the algorithm
   if(state$machine == "SimHenson")
     resp$seen <- simulateBlindSpot(x, y)
@@ -117,13 +120,6 @@ performSearchBsStep <- function(state) {
 getNextLocation <- function(x, y, xstep, ystep, reversal)
   return(data.frame(x = x + xstep, y = y + ystep,
                     reversal = reversal, seen = NA))
-simulateBlindSpot <- function(x, y) {
-  cx <- 12
-  cy  <- -1
-  rx <- 3
-  ry <- 4
-  return((x - cx)^2 / rx^2 + (y - cy)^2 / ry^2 > 1)
-}
 # prepare search
 testBsSetup <- function(appParams, pars) {
   state <- pars
@@ -165,3 +161,11 @@ returnBsResults <- function(res)
   ShinyReceiver$push(title = "BSRESULT",
                      message = paste(res$x, res$y, res$seen, res$time, res$done,
                                      res$trackEvents, res$motorFails, res$pupild, res$onset))
+# simulation for testing with SimHenson
+simulateBlindSpot <- function(x, y) {
+  cx <- 12
+  cy  <- -1
+  rx <- 3
+  ry <- 4
+  return((x - cx)^2 / rx^2 + (y - cy)^2 / ry^2 > 1)
+}
