@@ -42,13 +42,55 @@ server <- future({
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-   ###########
+    ###########
     # OPI close
     ###########
     if(cmd == "opiClose") {
       try(opiClose(), silent = TRUE)
       ShinyReceiver$push("OK", "OPI server: OPI closed")
       break
+    }
+    ##########################
+    # OPI scotoma mapping init
+    ##########################
+    if(cmd == "opiMapInit") {
+      res <- tryCatch({
+        while(ShinySender$empty()) Sys.sleep(0.1)
+        locs <- receiveMapLocs(ShinySender$pop()$message)
+        if(!is.null(locs)) {
+          setup <- mapSetup(appParams, pars, locs)
+          states <- setup$states
+          settings <- setup$settings
+          if(!is.null(settings))
+            res <- NULL
+          else
+            res <- "Wrong test settings"
+        } else
+          res <- "Failed to receive test locations"
+      }, error = function(e) e$message)
+      if(is.null(res)) {
+        ShinyReceiver$push("OK", "OPI server: test locations and settings ready")
+      } else
+        ShinyReceiver$push("ERR", paste("OPI server:", res))
+    }
+    ##############################
+    # OPI scotoma mapping step run
+    ##############################
+    if(cmd == "opiMapStepRun") {
+      # go ahead with the step run
+      res <- tryCatch({
+        # perform step
+        sr <- mapStep(states, settings)
+        # update states and settings
+        states <- sr$states
+        settings <- sr$settings
+        NULL
+      }, error = function(e) e$message)
+      if(is.null(res)) { # if all good, inform, then send results
+        ShinyReceiver$push("OK", "OPI server: test step successful")
+        res <- tryCatch(returnMapResults(sr$res), error = function(e) e$message)
+      } else
+        ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
   }
 },
@@ -58,5 +100,9 @@ globals = list(appParams = appParams,
                ShinySender = ShinySender,
                ShinyReceiver = ShinyReceiver,
                parseMessage = parseMessage,
-               returnInitResults = returnInitResults),
-packages = c("OPI", "deldir"))
+               returnInitResults = returnInitResults,
+               receiveMapLocs = receiveMapLocs,
+               mapSetup = mapSetup,
+               mapStep = mapStep,
+               returnMapResults = returnMapResults),
+packages = c("OPI", "deldir", "visualFields"))

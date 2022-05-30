@@ -94,15 +94,6 @@ server <- future({
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-    #####################
-    # OPI height test end
-    #####################
-    if(cmd == "opiHeightEnd") {
-      settings <- NULL
-      states <- NULL
-      locs <- NULL
-      ShinyReceiver$push("OK", "OPI server: test ended successfully")
-    }
     ###########################
     # OPI circle perimetry init
     ###########################
@@ -142,18 +133,8 @@ server <- future({
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: test step successful")
         res <- tryCatch(returnCircleResults(sr$res), error = function(e) e$message)
-      }
-      else
+      } else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
-    }
-    ##########################
-    # OPI circle perimetry end
-    ##########################
-    if(cmd == "opiCircleEnd") {
-      settings <- NULL
-      states <- NULL
-      locs <- NULL
-      ShinyReceiver$push("OK", "OPI server: test ended successfully")
     }
   }
 },

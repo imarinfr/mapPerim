@@ -55,9 +55,6 @@ sap <- function(input, output, session) {
   # results
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = "R", bs = data.frame(x = 15, y = -3),
-                                prl = data.frame(x = 0, y = 0),
-                                onh = data.frame(x = 15, y = -3)))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
@@ -86,7 +83,7 @@ sap <- function(input, output, session) {
     req(running)
     if(state == "run") { # run trial
       trialType <<- checkTrialType()
-      success <- runStep()
+      runStep()
       lastTrialType <<- trialType
       state <<- "read"
     } else { # read results
@@ -291,7 +288,6 @@ sap <- function(input, output, session) {
     msg("Finished")
     running <<- FALSE
     finished(FALSE)
-    resTrial(NULL)
     # If the test has been completed, not only tested at the fovea, then save results
     if(any(res$type == "N")) {
       showModal(modalDialog(
@@ -316,7 +312,7 @@ sap <- function(input, output, session) {
   ##################
   # Control routines
   ##################
-  # return the type of trial to
+  # return the type of trial
   checkTrialType <- function() {
     if(runType == "F") return("F") # fovea trial step
     if(sum(res$type == "N") == 0) return("N") # first step is a normal trial

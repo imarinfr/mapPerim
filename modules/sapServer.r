@@ -108,15 +108,6 @@ server <- future({
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-    ##################
-    # OPI SAP test end
-    ##################
-    if(cmd == "opiTestEnd") {
-      settings <- NULL
-      states <- NULL
-      locs <- NULL
-      ShinyReceiver$push("OK", "OPI server: test ended successfully")
-    }
   }
 },
 seed = TRUE,

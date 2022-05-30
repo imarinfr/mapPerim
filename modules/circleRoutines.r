@@ -29,7 +29,7 @@ heightSetup <- function(appParams, pars, locs) {
   settings <- initHeightSettings(appParams, pars, locs, makeStimHelper)
   return(list(states = states, settings = settings))
 }
-# prepare test settings for height estimation and circle perimetry
+# prepare test settings for circle perimetry
 circleSetup <- function(appParams, pars, locs) {
   # make stimulus helper, locations waves, initial locations, and response window
   makeStimHelper <- function(x, y, size) {  # returns a function of (db,n)
@@ -61,7 +61,7 @@ initHeightStates <- function(eye, appParams, locs) {
                        stimChoice = appParams$stimChoice, makeStim = NULL)
   return(states)
 }
-# init height estimation settings
+# init settings for height estimation 
 initHeightSettings <- function(appParams, pars, locs, makeStimHelper) {
   settings <- pars
   settings$makeStimHelper <- makeStimHelper
@@ -82,7 +82,7 @@ initCircleStates <- function(eye, nreps, locs, makeStimHelper) {
                                   locs$th[loc], nreps, makeStimHelper)
   return(states)
 }
-# init circle perimetry settings
+# init setigns for circle perimetry
 initCircleSettings <- function(appParams, pars, locs) {
   settings <- pars
   settings$machine <- appParams$machine
@@ -90,7 +90,7 @@ initCircleSettings <- function(appParams, pars, locs) {
   settings$unfinished <- 1:nrow(locs)
   return(settings)
 }
-# process search step
+# process height estimation step
 heightStep <- function(states, settings) {
   # present stimulus and obtain response
   onset <- format(Sys.time(), "%H:%M:%OS3")
@@ -114,7 +114,7 @@ heightStep <- function(states, settings) {
                          pupild = ifelse(sr$state$machine == "Compass", sr$resp$pupil_diam, NA),
                          onset = onset)))
 }
-# process search step
+# process circle perimetry step
 circleStep <- function(states, settings) {
   # choose next location to test by growth pattern wave
   if(length(settings$unfinished) == 1)
@@ -163,7 +163,7 @@ height.step <- function(state, settings) {
   return(list(x = locs$x[idx], y = locs$y[idx], level = level, th = th,
               state = sr$state, settings = settings, resp = sr$resp))
 }
-# Circle algorithm routines
+# circle algorithm algorithms
 circle.start <- function(x, y, size, th, nreps, makeStimHelper) {
   stim <- makeStimHelper(x, y, size)(th)
   return(list(

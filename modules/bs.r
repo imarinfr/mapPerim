@@ -1,8 +1,5 @@
 bsUI <- function(id) {
   ns <- NS(id)
-  gridNames <- names(grids)
-  names(gridNames) <- unname(sapply(grids, function(gg) return(gg$name)))
-  algorithms <- list("ZEST" = "ZEST", "Full Threshold" = "FT", "Staircase 4-2" = "staircase")
   targets <- list("Point" = 0, "Square" = 1)
   tagList(
     fluidRow(
@@ -70,9 +67,6 @@ bs <- function(input, output, session) {
   ns <- session$ns
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = "R", bs = data.frame(x = 15, y = -3),
-                                prl = data.frame(x = 0, y = 0),
-                                onh = data.frame(x = 15, y = -3)))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA

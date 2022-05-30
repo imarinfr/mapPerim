@@ -12,20 +12,22 @@ parseMessage <- function(msg, appParams) {
      cmd != "opiSetBackground" &
      cmd != "opiSearchBsInit" &
      cmd != "opiSearchBsStepRun" &
-     cmd != "opiSearchBsEnd" &
      cmd != "opiTestBsInit" &
      cmd != "opiTestBsStepRun" &
-     cmd != "opiTestBsEnd" &
      cmd != "opiTestInit" &
      cmd != "opiTestStepRun" &
      cmd != "opiTestCatchTrial" &
-     cmd != "opiTestEnd" &
      cmd != "opiHeightInit" &
      cmd != "opiHeightStepRun" &
-     cmd != "opiHeightEnd" &
      cmd != "opiCircleInit" &
      cmd != "opiCircleStepRun" &
-     cmd != "opiCircleEnd")
+     cmd != "opiMapInit" &
+     cmd != "opiMapStepRun" &
+     cmd != "opiDepthInit" &
+     cmd != "opiDepthStepRun" &
+     cmd != "opiDepthCatchTrial" &
+     cmd != "opiKineticInit" &
+     cmd != "opiKineticStepRun")
     return(NULL)
   # Device connection and background setup
   if(cmd == "opiInit") {
@@ -48,14 +50,12 @@ parseMessage <- function(msg, appParams) {
     pars <- opiSearchBsInitParams(msg)
   }
   if(cmd == "opiSearchBsStepRun") if(length(msg) != 1) return(NULL)
-  if(cmd == "opiSearchBsEnd") if(length(msg) != 1) return(NULL)
   # Blind-spot test
   if(cmd == "opiTestBsInit") {
     if(length(msg) != 7) return(NULL)
     pars <- opiTestBsInitParams(msg)
   }
   if(cmd == "opiTestBsStepRun") if(length(msg) != 1) return(NULL)
-  if(cmd == "opiTestBsEnd") if(length(msg) != 1) return(NULL)
   # static automated perimetry
   if(cmd == "opiTestInit") {
     if(length(msg) != 4) return(NULL)
@@ -66,21 +66,40 @@ parseMessage <- function(msg, appParams) {
     if(length(msg) != 5) return(NULL)
     pars <- opiTestCatchTrialParams(msg)
   }
-  if(cmd == "opiTestEnd") if(length(msg) != 1) return(NULL)
   # Height estimation algorithm
   if(cmd == "opiHeightInit") {
     if(length(msg) != 2) return(NULL)
     pars <- opiHeightInitParams(msg)
   }
   if(cmd == "opiHeightStepRun") if(length(msg) != 1) return(NULL)
-  if(cmd == "opiHeightEnd") if(length(msg) != 1) return(NULL)
   # Circle perimetry
   if(cmd == "opiCircleInit") {
     if(length(msg) != 3) return(NULL)
     pars <- opiCircleInitParams(msg)
   }
   if(cmd == "opiCircleStepRun") if(length(msg) != 1) return(NULL)
-  if(cmd == "opiCircleEnd") if(length(msg) != 1) return(NULL)
+  # Scotoma mapping perimetry
+  if(cmd == "opiMapInit") {
+    if(length(msg) != 3) return(NULL)
+    pars <- opiMapInitParams(msg)
+  }
+  if(cmd == "opiMapStepRun") if(length(msg) != 1) return(NULL)
+  # Scotoma depth perimetry
+  if(cmd == "opiDepthInit") {
+    if(length(msg) != 3) return(NULL)
+    pars <- opiDepthInitParams(msg)
+  }
+  if(cmd == "opiDepthStepRun") if(length(msg) != 1) return(NULL)
+  if(cmd == "opiDepthCatchTrial") {
+    if(length(msg) != 5) return(NULL)
+    pars <- opiDepthCatchTrialParams(msg)
+  }
+  # Scotoma kinetic perimetry
+  if(cmd == "opiKineticInit") {
+    if(length(msg) != 3) return(NULL)
+    pars <- opiKineticInitParams(msg)
+  }
+  if(cmd == "opiKineticStepRun") if(length(msg) != 1) return(NULL)
   return(list(cmd = cmd, pars = pars))
 }
 # send OPI initialization results to client
@@ -144,6 +163,19 @@ opiHeightInitParams <- function(msg)
 # OPI circle perimetry parameters
 opiCircleInitParams <- function(msg)
   return(list(eye = msg[2], nreps = as.numeric(msg[3])))
+# OPI circle perimetry parameters
+opiMapInitParams <- function(msg)
+  return(list(eye = msg[2], nreps = as.numeric(msg[3])))
+# OPI circle perimetry parameters
+opiDepthInitParams <- function(msg)
+  return(list(eye = msg[2], algorithm = msg[3]))
+# OPI static automated catch trial parameters
+opiDepthCatchTrialParams <- function(msg)
+  return(list(x = as.numeric(msg[2]), y = as.numeric(msg[3]),
+              size = as.numeric(msg[4]), db = as.numeric(msg[5])))
+# OPI circle perimetry parameters
+opiKineticInitParams <- function(msg)
+  return(list(eye = msg[2], nreps = as.numeric(msg[3]))) # TODO
 # prior PMF
 prior_pmf <- function(domain, m, s) {
   pmf <- dnorm(domain, m, sd = s)

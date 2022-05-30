@@ -18,7 +18,7 @@ testSetup <- function(machine, appParams, pars, locs) {
   settings <- initSettings(machine, pars, makeStimHelper, st$domain, appParams, locs)
   return(list(states = st$states, settings = settings))
 }
-# create states and settings
+# create states
 initStates <- function(algorithm, appParams, locs) {
   states <- NULL
   if(algorithm == "ZEST") {
@@ -46,7 +46,7 @@ initStates <- function(algorithm, appParams, locs) {
   }
   return(list(domain = domain, states = states))
 }
-# create states and settings
+# create settings
 initSettings <- function(machine, pars, makeStimHelper, domain, appParams, locs) {
   settings <- NULL
   if(pars$eye == "L") locs$x <- -locs$x

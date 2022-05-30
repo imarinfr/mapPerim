@@ -4,6 +4,33 @@ enableRunElements <- function()
   enableElements(c("close", "fovea", "run", "grid", "perimetry", "algorithm", "xfix", "target", "tracking"))
 disableRunElements <- function()
   disableElements(c("close", "fovea", "run", "grid", "perimetry", "algorithm", "xfix", "target", "tracking", "save", "cancel"))
+# prepare a false positive trial
+falsePositivePars <- function(locs, eye) {
+  db <- 50
+  # generate an invisible stimulus
+  loc <- sample(1:nrow(locs), 1)
+  x <- ifelse(eye == "L", -locs$x[loc], locs$x[loc])
+  y <- locs$y[loc]
+  return(data.frame(loc = loc, x = x, y = y, db = db))
+}
+# prepare a false negative trial
+falseNegativePars <- function(locs, res, eye) {
+  # keep only the dimmest stimulus and select one at random
+  res <- res[res$type == "N" & res$seen & res$level >= 20, c("x", "y", "level")]
+  if(nrow(res) == 0) return(NULL)
+  ur <- unique(res[,c("x", "y")])
+  for(i in 1:nrow(ur))
+    res$db[i] <- min(res$level[which(res$x == ur$x[i] & res$y == ur$y[i])])
+  res <- unique(res[,c("x", "y", "db")])
+  idx <- sample(1:nrow(res), 1)
+  db <- ifelse(res$db[idx] < 5, 0, res$db[idx] - 5) # TODO criterion. So far, I subtract 5 db
+  x <- res$x[idx]
+  y <- res$y[idx]
+  if(eye == "L") locs$x <- -locs$x
+  loc <- which(locs$x == x & locs$y == y)
+  # generate a very visible stimulus
+  return(data.frame(loc = loc, x = x, y = y, db = db))
+}
 # parse results
 parseResults <- function(received, type, tt, tp) {
   loc <- as.numeric(received[1])
@@ -26,7 +53,7 @@ parseResults <- function(received, type, tt, tp) {
                     pupild = pupild, th = th, tt = tt, tp = tp, onset = onset))
 }
 # generate plot with test results
-sapResPlot <- function(res, locs, runParams, foveadb) {
+sapPlot <- function(res, locs, runParams, foveadb) {
   if(is.null(locs)) return(NULL)
   ptcex <- 0.5
   alpha <- "CC"
@@ -108,33 +135,6 @@ templatePlotSap <- function(locs, eye, expf = 1.05, lty = 1, lwd = 1,
     lines(x, y, col = linCol, lty = lty, lwd = lwd)
     l <- l + 10
   }
-}
-# prepare a false positive trial
-falsePositivePars <- function(locs, eye) {
-  db <- 50
-  # generate an invisible stimulus
-  loc <- sample(1:nrow(locs), 1)
-  x <- ifelse(eye == "L", -locs$x[loc], locs$x[loc])
-  y <- locs$y[loc]
-  return(data.frame(loc = loc, x = x, y = y, db = db))
-}
-# prepare a false negative trial
-falseNegativePars <- function(locs, res, eye) {
-  # keep only the dimmest stimulus and select one at random
-  res <- res[res$type == "N" & res$seen & res$level >= 20, c("x", "y", "level")]
-  if(nrow(res) == 0) return(NULL)
-  ur <- unique(res[,c("x", "y")])
-  for(i in 1:nrow(ur))
-    res$db[i] <- min(res$level[which(res$x == ur$x[i] & res$y == ur$y[i])])
-  res <- unique(res[,c("x", "y", "db")])
-  idx <- sample(1:nrow(res), 1)
-  db <- ifelse(res$db[idx] < 5, 0, res$db[idx] - 5) # TODO criterion. So far, I subtract 5 db
-  x <- res$x[idx]
-  y <- res$y[idx]
-  if(eye == "L") locs$x <- -locs$x
-  loc <- which(locs$x == x & locs$y == y)
-  # generate a very visible stimulus
-  return(data.frame(loc = loc, x = x, y = y, db = db))
 }
 # prepare test results to show next to the plot
 renderResult <- function(trialRes, res, npoints) {
@@ -249,88 +249,4 @@ prepareToSaveSap <- function(patient, appParams, algorithm, grid, runParams, tra
   dat$npres <- sum(res$type == "N")
   if(!is.na(foveadb)) dat$foveadb <- foveadb
   return(dat)
-}
-# generate plot with test results
-sapPlot <- function(res, locs, runParams, foveadb) {
-  if(is.null(locs)) return(NULL)
-  ptcex <- 0.5
-  alpha <- "CC"
-  bglum <- 0.25
-  eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
-  bscy <- runParams$bs$y
-  templatePlotSap(locs, eye, bg = paste0("gray", round(100 * bglum)),
-                  linCol = "gray50", ellipseColor = "gray10", bsx = bscx, bsy = bscy)
-  # unfinished symbols are presented in gray, finished symbols in black
-  cols <- brewer.pal(8, "Dark2")[1:max(locs$w, na.rm = TRUE)]
-  cols[1] <- "#FFFFFF"
-  cols <- paste0(cols, alpha)
-  fovcol <- paste0("#FFFFFF", alpha)
-  if(!is.null(res)) {
-    # show current result
-    if(res$type == "F") {
-      col <- fovcol
-      cex <- 0
-    } else {
-      if(eye == "L") res$x <- -res$x
-      col <- cols[locs$w[res$loc]]
-      locs <- locs[-res$loc,]
-      cex <- ptcex
-    }
-    ccol <- (appParams$minStim - res$level) / (appParams$minStim - appParams$maxStim) * (1 - 1.5 * bglum) + 1.5 * bglum
-    ccol <- paste0(gray(ccol), alpha)
-    draw.circle(res$x, res$y, radius = res$size / 2, col = ccol, border = NA)
-    points(res$x, res$y, pch = 19, cex = cex, col = col)
-  }
-  text(0, 0, foveadb, col = fovcol, font = 2)
-  isna <- is.na(locs$th)
-  if(any(isna))  points(locs$x[isna], locs$y[isna], pch = 19, cex = ptcex, col = cols[locs$w[isna]])
-  if(any(!isna)) text(locs$x[!isna], locs$y[!isna], locs$th[!isna], col = cols[locs$w[!isna]], font = 2)
-}
-# template of the plot to show
-templatePlotSap <- function(locs, eye, expf = 1.05, lty = 1, lwd = 1,
-                            bg = "white", ps = 9, linCol = "lightgray",
-                            bsx = 15, bsy = -3, ellipseColor = "gray92",
-                            new = FALSE) {
-  rad <- 1.5
-  par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "L") bsx <- -bsx
-  xlim <- c(-30, 30)
-  ylim <- c(-30, 30)
-  if(!all(is.na(locs$x))) {
-    if(min(locs$x, na.rm = TRUE) < xlim[1]) xlim[1] <- min(locs$x, na.rm = TRUE)
-    if(max(locs$x, na.rm = TRUE) > xlim[2]) xlim[2] <- max(locs$x, na.rm = TRUE)
-  }
-  if(!all(is.na(locs$y))) {
-    if(min(locs$y, na.rm = TRUE) < ylim[1]) ylim[1] <- min(locs$y, na.rm = TRUE)
-    if(max(locs$y, na.rm = TRUE) > ylim[2]) ylim[2] <- max(locs$y, na.rm = TRUE)
-  }
-  xlim <- 10 * sign(xlim) * ceiling(abs(xlim / 10))
-  ylim <- 10 * sign(ylim) * ceiling(abs(ylim / 10))
-  r <- max(c(xlim, ylim))
-  plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
-       axes = FALSE, ann = FALSE, bty = "n")
-  draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
-  lines(c(xlim[1], -rad), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(rad, xlim[2]), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(ylim[1], -rad), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(rad, ylim[2]), col = linCol, lty = lty, lwd = lwd)
-  text(expf * xlim[1], 0, xlim[1], adj = c(1, 0.5), col = linCol)
-  text(expf * xlim[2], 0, xlim[2], adj = c(0, 0.5), col = linCol)
-  text(0, expf * ylim[1], ylim[1], adj = c(0.5, 1), col = linCol)
-  text(0, expf * ylim[2], ylim[2], adj = c(0.5, 0), col = linCol)
-  draw.circle(0, 0, rad, border = linCol, lwd = lwd)
-  l <- 10
-  ang <- seq(0, 2 * pi, length.out = 100)
-  while(l <= r) {
-    x <- sapply(ang, function(a) l * cos(a))
-    y <- sapply(ang, function(a) l * sin(a))
-    y[x < xlim[1] | x > xlim[2]] <- NA
-    x[x < xlim[1] | x > xlim[2]] <- NA
-    x[y < ylim[1] | y > ylim[2]] <- NA
-    y[y < ylim[1] | y > ylim[2]] <- NA
-    lines(x, y, col = linCol, lty = lty, lwd = lwd)
-    l <- l + 10
-  }
 }

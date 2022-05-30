@@ -22,6 +22,7 @@ fillPatientTable <- function() {
   pat <- datatable(pat, selection = "single", rownames = FALSE,
                    options = list(pageLength = 10, lengthChange = FALSE))
   pat <- formatStyle(pat, columns = 0, target = "row", lineHeight = "75%")
+  return(pat)
 }
 # fill record with patient data
 fillRecord <- function(input) {
@@ -127,20 +128,3 @@ selectPatient <- function(idx, patientTable)
               gender = patientTable$gender[idx], type = patientTable$type[idx],
               osbscx = patientTable$osbscx[idx], osbscy = patientTable$osbscy[idx],
               odbscx = patientTable$odbscx[idx], odbscy = patientTable$odbscy[idx]))
-# init selected patient
-initPatient <- function()
-  return(list(id = NA, name = NA, surname = NA, age = NA, gender = NA, type = NA,
-              osbscx = NA, osbscy = NA, odbscx = NA, odbscy = NA))
-# get patient's age
-getPatientAge <- function(dob, date) {
-  dob  <- as.POSIXlt(dob)
-  date <- as.POSIXlt(date)
-  age  <- date$year - dob$year
-  # if month of DoB has not been reached yet, then a year younger
-  idx <- which(date$mon < dob$mon)
-  if(length(idx) > 0) age[idx]  <- age[idx] - 1
-  # if same month as DoB but day has not been reached, then a year younger
-  idx <- which(date$mon == dob$mon & date$mday < dob$mday)
-  if(length(idx) > 0) age[idx]  <- age[idx] - 1
-  return(age)
-}

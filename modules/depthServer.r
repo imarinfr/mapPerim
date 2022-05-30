@@ -50,6 +50,63 @@ server <- future({
       ShinyReceiver$push("OK", "OPI server: OPI closed")
       break
     }
+    #####################
+    # OPI depth test init
+    #####################
+    if(cmd == "opiDepthInit") {
+      while(ShinySender$empty()) Sys.sleep(0.1)
+      locs <- receiveDepthLocs(ShinySender$pop()$message)
+      if(!is.null(locs)) {
+        setup <- depthSetup(chooseOPI()[.OpiEnv$chooser], appParams, pars, locs)
+        states <- setup$states
+        settings <- setup$settings
+        if(!is.null(settings))
+          res <- NULL
+        else
+          res <- "Wrong test settings"
+      } else
+        res <- "Failed to receive test locations"
+      if(is.null(res)) {
+        ShinyReceiver$push("OK", "OPI server: test settings ready")
+      } else
+        ShinyReceiver$push("ERR", paste("OPI server:", res))
+    }
+    ####################
+    # OPI depth step run
+    ####################
+    if(cmd == "opiDepthStepRun") {
+      # go ahead with the step run
+      res <- tryCatch({
+        # perform step
+        sr <- depthStep(states, settings)
+        # update states and settings
+        states <- sr$states
+        settings <- sr$settings
+        NULL
+      }, error = function(e) e$message)
+      if(is.null(res)) { # if all good, inform, then send results
+        ShinyReceiver$push("OK", "OPI server: test step successful")
+        res <- tryCatch(returnDepthResults(sr$res), error = function(e) e$message)
+      }
+      else
+        ShinyReceiver$push("ERR", paste("OPI server:", res))
+    }
+    ############################
+    # OPI depth test catch trial
+    ############################
+    if(cmd == "opiDepthCatchTrial") {
+      res <- tryCatch({
+        # present catch trial
+        catch <- depthCatchTrial(settings, pars)
+        NULL
+      }, error = function(e) e$message)
+      if(is.null(res)) { # if all good, inform, then send results
+        ShinyReceiver$push("OK", "OPI server: catch trial successful")
+        res <- tryCatch(returnDepthResults(catch), error = function(e) e$message)
+      }
+      else
+        ShinyReceiver$push("ERR", paste("OPI server:", res))
+    }
   }
 },
 seed = TRUE,
@@ -58,5 +115,10 @@ globals = list(appParams = appParams,
                ShinySender = ShinySender,
                ShinyReceiver = ShinyReceiver,
                parseMessage = parseMessage,
-               returnInitResults = returnInitResults),
+               returnInitResults = returnInitResults,
+               receiveDepthLocs = receiveDepthLocs,
+               depthSetup = depthSetup,
+               depthStep = depthStep,
+               depthCatchTrial = depthCatchTrial,
+               returnDepthResults = returnDepthResults),
 packages = c("OPI", "deldir"))

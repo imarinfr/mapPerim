@@ -1,83 +1,72 @@
 mapUI <- function(id) {
   ns <- NS(id)
-  gridNames <- names(grids)
-  names(gridNames) <- unname(sapply(grids, function(gg) return(gg$name)))
-  algorithms <- list("ZEST" = "ZEST", "Full Threshold" = "FT", "Staircase 4-2" = "staircase")
   targets <- list("Point" = 0, "Square" = 1)
   tagList(
     fluidRow(
-      column(4,
-             htmlOutput(ns("patient")),
-             htmlOutput(ns("initInfo"))
+      column(3,
+        htmlOutput(ns("patient")),
+        htmlOutput(ns("initInfo"))
       ),
       column(3,
-             fluidRow(
-               column(8, numericInput(ns("db"), "dB level", value = 17))
-             ),
-             fluidRow(
-               column(10, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
-             ),
-             fluidRow(
-               column(10, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
-             )
+        fluidRow(
+          column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
+        ),
+        fluidRow(
+          column(6, numericInput(ns("res"), "Res (\u00B0)", value = 1)),
+          column(6, numericInput(ns("nreps"), "Reps", value = 2))
+        ),
+        fluidRow(
+          column(6, numericInput(ns("par3"), "PAR3", value = 3)),
+        ),
+        br(), br(), br(), br()
       ),
-      column(5,
-             fluidRow(
-               column(4, numericInput(ns("radius1"), "Radius 1", value = 6)),
-               column(4, numericInput(ns("radius2"), "Radius 2", value = 8)),
-               column(4, numericInput(ns("radius3"), "Radius 3", value = 10))
-             ),
-             fluidRow(
-               column(4, numericInput(ns("sep1"), "Sep", value = 1.5)),
-               column(4, numericInput(ns("sep2"), "Sep", value = 2)),
-               column(4, numericInput(ns("sep3"), "Sep", value = 2.5))
-             ),
-             fluidRow(
-               column(4, numericInput(ns("size1"), "Size", value = 0.43)),
-               column(4, numericInput(ns("size2"), "Size", value = 0.43)),
-               column(4, numericInput(ns("size3"), "Size", value = 0.43))
-             )
+      column(6,
+        fluidRow(
+          column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE)),
+          column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "circle", inline = TRUE))
+        ),
+        fluidRow(
+          column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 75%"))
+        )
       )
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
       column(2,
-             if(is.na(patient()$id)) {
-               actionButton(ns("init"),  label = "Start OPI", width = "100%", disabled = TRUE)
-             } else {
-               actionButton(ns("init"),  label = "Start OPI", width = "100%")
-             }
+        if(is.na(patient()$id)) {
+          actionButton(ns("init"),  label = "Start OPI", width = "100%", disabled = TRUE)
+        } else {
+          actionButton(ns("init"),  label = "Start OPI", width = "100%")
+        }
       ),
       column(4, align = "center",
-             actionButton(ns("height"), label = "Height", width = "45%", disabled = TRUE),
-             actionButton(ns("circle"), label = "Circle", width = "45%", disabled = TRUE)
+        actionButton(ns("map"), label = "Map Perimetry", width = "70%", disabled = TRUE)
       ),
       column(2, actionButton(ns("close"), label = "Close OPI", width = "100%",  disabled = TRUE)),
       column(4, align = "center",
-             actionButton(ns("pause"), label = "Pause", width = "45%",  disabled = TRUE),
-             actionButton(ns("stop"), label = "Stop", width = "45%",  disabled = TRUE)
+        actionButton(ns("pause"), label = "Pause", width = "45%",  disabled = TRUE),
+        actionButton(ns("stop"), label = "Stop", width = "45%",  disabled = TRUE)
       )
     ),
     fluidRow(br(),
-             column(8, plotOutput(ns("plotres"))),
-             column(4, htmlOutput(ns("textres")))
-    ),
-    fluidRow(br(),
-             column(8, align = "center", disabled(actionButton(ns("TODO"), label = "TODO", width = "30%"))),
+      column(8, plotOutput(ns("plotres"))),
+      column(4, htmlOutput(ns("textres")))
     )
   )
 }
 
 map <- function(input, output, session) {
   ns <- session$ns
+  psel <- reactive(!is.null(input$priorTests_rows_selected))
+  priorsTable <- NULL
+  priorTests <- reactiveVal(NULL)
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = NA, bs = NA, prl = NA, onh = NA))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
-  runType <- NULL
-  res <- reactiveVal(NULL)
+  res <- NULL
+  locs <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
   #########
@@ -85,9 +74,44 @@ map <- function(input, output, session) {
   #########
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
+  output$priorTests <- renderDataTable(priorTests())
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(circlePlot(res(), patient(), runParams()$eye))
-  output$textres <- renderUI(renderCircleResult(resTrial(), res()))
+  output$plotres <- renderPlot(mapPlot(locs(), runParams()))
+  output$textres <- renderUI(renderMapResult(resTrial(), res, nrow(locs())))
+  #########################
+  # select prior tests data
+  #########################
+  # fill priorTests table
+  observe({
+    if(is.null(input$prior))
+      priorsTable <<- fillPriorTestTableMap(patient(), "circle")
+    else
+      priorsTable <<- fillPriorTestTableMap(patient(), input$prior)
+    priorTests(formatPriorTestTableMap(priorsTable))
+  }) %>% bindEvent(patient(), ignoreInit = TRUE)
+  observe({
+    priorsTable <<- fillPriorTestTableMap(patient(), input$prior)
+    priorTests(formatPriorTestTableMap(priorsTable))
+  }) %>% bindEvent(input$prior, ignoreInit = TRUE)
+  observe({
+    req(newMaps())
+    if(is.null(input$prior))
+      priorsTable <<- fillPriorTestTableMap(patient(), "circle")
+    else
+      priorsTable <<- fillPriorTestTableMap(patient(), input$prior)
+    priorTests(formatPriorTestTableMap(priorsTable))
+    newMaps(FALSE)
+  }) %>% bindEvent(newMaps(), ignoreInit = TRUE)
+  # selected prior test
+  observe({
+    if(psel()) {# check if a patient has been selected or deselected
+      locs(getPriorTestLocationsMap(priorsTable[input$priorTests_rows_selected,], input$prior))
+      if(opiInitialized()) enableElements("map")
+    } else {
+      locs(NULL)
+      disableElements("map")
+    }
+  }) %>% bindEvent(psel(), ignoreInit = TRUE)
   ##############
   # main control
   ##############
@@ -96,7 +120,7 @@ map <- function(input, output, session) {
     invalidateLater(100)
     req(running)
     if(state == "run") { # run trial
-      runStep(runType)
+      runStep()
       state <<- "read"
     } else { # read results
       getTrialResults()
@@ -132,7 +156,7 @@ map <- function(input, output, session) {
       state <<- "run"
     }
     msg(errortxt("Run stopped"))
-    enableCircleRunElements()
+    enableMapRunElements()
     disableElements(c("pause", "stop"))
     removeModal()
   }) %>% bindEvent(input$stopOK, ignoreInit = TRUE)
@@ -170,7 +194,8 @@ map <- function(input, output, session) {
       initRunVariables()
       opiInitialized(TRUE)
       disableElements("init")
-      enableElements(c("close", "height", "circle"))
+      enableElements("close")
+      if(!is.null(input$priorTests_rows_selected)) enableElements("map")
       msg(msgtxt$message)
     } else {
       ShinySender$push(title = "CMD", message = "opiClose")
@@ -183,7 +208,7 @@ map <- function(input, output, session) {
   }) %>% bindEvent(input$init, ignoreInit = TRUE)
   # close OPI connection
   observe({
-    disableElements(c("close", "height", "circle"))
+    disableElements(c("close", "map"))
     enableElements("init")
     ShinySender$push(title = "CMD", message = "opiClose")
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
@@ -192,90 +217,48 @@ map <- function(input, output, session) {
     ShinySender$reset()
     ShinyReceiver$reset()
   }) %>% bindEvent(input$close, ignoreInit = TRUE)
-  # start algorithm to obtain the height
+  # start mapping perimetry
   observe({
     msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
     if(msgtxt$title == "OK") {
       showModal(modalDialog(
-        title = paste("Start the algorithm to estimate the height in eye", runParams()$eye),
+        title = paste("Start the scotoma mapping perimetry in eye", runParams()$eye),
         "Press 'Yes' when ready or 'Cancel'",
-        footer = tagList(actionButton(ns("heightOK"), "Start"),
-                         actionButton(ns("heightCancel"), "Cancel"))
+        footer = tagList(actionButton(ns("mapOK"), "Start"),
+                         actionButton(ns("mapCancel"), "Cancel"))
       ))
     } else {
       msg(errortxt(msgtxt$message))
       removeModal()
     }
-  }) %>% bindEvent(input$height, ignoreInit = TRUE)
-  # if OK to obtain the height
+  }) %>% bindEvent(input$map, ignoreInit = TRUE)
+  # if OK to start map perimetry
   observe({
-    statement <- paste("opiHeightInit", runParams()$eye, input$db)
+    statement <- paste("opiMapInit", runParams()$eye, input$nreps)
     ShinySender$push(title = "opiStatement", message = statement)
+    sendMapLocs(locs())
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
-      disableCircleRunElements()
+      disableMapRunElements()
       enableElements(c("pause", "stop"))
-      msg(paste("Running height estimation algorithm for eye", runParams()$eye))
-      runType <<- "H"
+      msg(paste("Running scotoma mapping perimetry for eye", runParams()$eye))
       initRunVariables()
       running <<- TRUE
     } else msg(errortxt(msgtxt$message))
     removeModal()
     Sys.sleep(0.5)
-  }) %>% bindEvent(input$heightOK, ignoreInit = TRUE)
-  # cancel circle perimetry
+  }) %>% bindEvent(input$mapOK, ignoreInit = TRUE)
+  # cancel map perimetry
   observe({
     msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
     if(msgtxt$title != "OK") {
       msg(errortxt(msgtxt$message))
     }
-    msg("Height estimation cancelled")
+    msg("Scotoma mapping perimetry cancelled")
     removeModal()
     Sys.sleep(0.5)
-  }) %>% bindEvent(input$heightCancel, ignoreInit = TRUE)
-  # start circle perimetry
-  observe({
-    msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
-    if(msgtxt$title == "OK") {
-      showModal(modalDialog(
-        title = paste("Start circle perimetry for eye", runParams()$eye),
-        "Press 'Yes' when ready or 'Cancel'",
-        footer = tagList(actionButton(ns("circleOK"), "Start"),
-                         actionButton(ns("circleCancel"), "Cancel"))
-      ))
-    } else {
-      msg(errortxt(msgtxt$message))
-      removeModal()
-    }
-  }) %>% bindEvent(input$circle, ignoreInit = TRUE)
-  # if OK to test blind spot location
-  observe({
-    statement <- paste("opiCircleInit", runParams()$eye, input$db)
-    ShinySender$push(title = "opiStatement", message = statement)
-    while(ShinyReceiver$empty()) Sys.sleep(0.1)
-    msgtxt <- ShinyReceiver$pop()
-    if(msgtxt$title == "OK") {
-      disableCircleRunElements()
-      enableElements(c("pause", "stop"))
-      msg(paste("Running circle perimetry for eye", runParams()$eye))
-      runType <<- "C"
-      initRunVariables()
-      running <<- TRUE
-    } else msg(errortxt(msgtxt$message))
-    removeModal()
-    Sys.sleep(0.5)
-  }) %>% bindEvent(input$circleOK, ignoreInit = TRUE)
-  # cancel circle perimetry
-  observe({
-    msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
-    if(msgtxt$title != "OK") {
-      msg(errortxt(msgtxt$message))
-    }
-    msg("Circle perimetry cancelled")
-    removeModal()
-    Sys.sleep(0.5)
-  }) %>% bindEvent(input$circleCancel, ignoreInit = TRUE)
+  }) %>% bindEvent(input$mapCancel, ignoreInit = TRUE)
   # When test finishes
   observe({
     req(finished())
@@ -283,25 +266,34 @@ map <- function(input, output, session) {
       getTrialResults()
       state <<- "run"
     }
-    msg("Finished")
+    showModal(modalDialog(
+      textInput(ns("comments"), "Comments", value = input$comments),
+      title = "The test finished successfully", "Press save to continue",
+      footer = tagList(actionButton(ns("save"), "Save"))
+    ))
     running <<- FALSE
     finished(FALSE)
-    enableCircleRunElements()
+    enableMapRunElements()
     disableElements(c("pause", "stop"))
     # signal to the patient that the test has finished by changing the fixation target
     signalEndOfTest(appParams$machine)
     msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
   }) %>% bindEvent(finished(), ignoreInit = TRUE)
+  # save results
+  observe({
+    saveResults()
+    newReports(TRUE)
+    newMaps(TRUE)
+    msg("Results have been saved")
+    removeModal()
+  }) %>% bindEvent(input$save, ignoreInit = TRUE)
+  
   ##################
   # Control routines
   ##################
   # run search step
-  runStep <- function(type) {
-    if(type == "H")
-      ShinySender$push(title = "opiStatement", message = "opiHeightStepRun")
-    if(type == "C")
-      ShinySender$push(title = "opiStatement", message = "opiCircleStepRun")
-  }
+  runStep <- function(type)
+    ShinySender$push(title = "opiStatement", message = "opiMapStepRun")
   # get results from the trial and return if done
   getTrialResults <- function() {
     resTrial(readResults())
@@ -324,13 +316,15 @@ map <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
-      if(length(received) == 9)
-        resReceived <- parseCircleResults(received, tt, tp)
+      if(length(received) == 11)
+        resReceived <- parseMapResults(received, tt, tp)
       else
         msg(errortxt("Wrong number of parameters received"))
-      if(!is.null(resReceived))
-        res(rbind(res(), resReceived))
-    } else  msg(errortxt(msgtxt$message))
+      if(!is.null(resReceived)) {
+        updateLocations(resReceived)
+        res <<- rbind(res, resReceived)
+      }
+    } else msg(errortxt(msgtxt$message))
     return(resReceived)
   }
   ##########
@@ -344,6 +338,38 @@ map <- function(input, output, session) {
     # reset time counters
     tp0 <<- tt <<- tp <<- 0
     tt0 <<- Sys.time()
-    res(NULL)
+    res <<- NULL
+  }
+  updateLocations <- function(resReceived) {
+    ll <- locs()
+    idx <- which(ll$x == resReceived$x & ll$y == resReceived$y)
+    ll$level[idx] <- resReceived$level
+    ll$th[idx] <- resReceived$th
+    ll$seen[idx] <- resReceived$seen
+    ll$done[idx] <- resReceived$done
+    locs(ll)
+  }
+  saveResults <- function() {
+    systime  <- Sys.time()
+    tdate    <- format(systime, "%Y-%m-%d")
+    ttime    <- format(systime, "%H:%M:%S")
+    # if patient folder does not exist, then create
+    dir.create("results/", showWarnings = FALSE) # create directories if they do not exist
+    dir.create(paste0("results/logs/"), showWarnings = FALSE)
+    fid <- paste(as.character(patient()$id), "map", sep = "_")
+    # save log first
+    fnamelog <- paste0("results/logs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".csv")
+    fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
+    fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
+    fname <- paste0("results/", fid, ".csv")
+    dat <- prepareToSaveMap(patient(), appParams, runParams(), input$nreps,
+                            input$tracking, tdate, ttime, input$comments, res)
+    # if file exist, append result
+    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    # save test results for the patient and generate pdf
+    write.csv(res, file = fnamelog, row.names = FALSE)
+    write.csv(locs()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(dat, file = fname, row.names = FALSE)
+    #savePDFMap(fnamePdf, tail(dat, 1), locs(), res)
   }
 }

@@ -1,3 +1,12 @@
+##############
+# opiApp utils
+##############
+# disable all buttons
+disableAll <- function()
+  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "kineticbtn", "reportbtn"), disable)
+# enable all buttons
+enableAll <- function()
+  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "kineticbtn", "reportbtn"), enable)
 #######################
 # Multipurpose routines
 #######################
@@ -16,6 +25,28 @@ infoMessage <- function(txt) {
     title = HTML("<span style = 'color:black'>Information Message</span>"),
     HTML(paste0("<span style = 'color:black'>", txt, "</span>")),
     easyClose = TRUE))
+}
+# init selected patient
+initPatient <- function()
+  return(list(id = NA, name = NA, surname = NA, age = NA, gender = NA, type = NA,
+              osbscx = NA, osbscy = NA, odbscx = NA, odbscy = NA))
+# init run parameters patient
+initRunParams <- function()
+  return(list(eye = "R", bs = data.frame(x = 15, y = -3),
+              prl = data.frame(x = 0, y = 0),
+              onh = data.frame(x = 15, y = -3)))
+# get patient's age
+getPatientAge <- function(dob, date) {
+  dob  <- as.POSIXlt(dob)
+  date <- as.POSIXlt(date)
+  age  <- date$year - dob$year
+  # if month of DoB has not been reached yet, then a year younger
+  idx <- which(date$mon < dob$mon)
+  if(length(idx) > 0) age[idx]  <- age[idx] - 1
+  # if same month as DoB but day has not been reached, then a year younger
+  idx <- which(date$mon == dob$mon & date$mday < dob$mday)
+  if(length(idx) > 0) age[idx]  <- age[idx] - 1
+  return(age)
 }
 # set background
 setBackground <- function(machine, x, y, target, tracking) {
@@ -82,12 +113,3 @@ parseRunParams <- function(runParams) {
   }
   return(HTML(txt))
 }
-##############
-# opiApp utils
-##############
-# disable all buttons
-disableAll <- function()
-  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), disable)
-# enable all buttons
-enableAll <- function()
-  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "reportbtn"), enable)

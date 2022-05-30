@@ -85,13 +85,6 @@ server <- future({
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
-    ###########################
-    # OPI blind spot search end
-    ###########################
-    if(cmd == "opiSearchBsEnd") {
-      states <- NULL
-      ShinyReceiver$push("OK", "OPI server: test ended successfully")
-    }
     ##########################
     # OPI blind spot test init
     ##########################
@@ -126,13 +119,6 @@ server <- future({
       }
       else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
-    }
-    #########################
-    # OPI blind spot test end
-    #########################
-    if(cmd == "opiTestBsEnd") {
-      states <- NULL
-      ShinyReceiver$push("OK", "OPI server: test ended successfully")
     }
   }
 },

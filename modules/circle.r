@@ -1,8 +1,5 @@
 circleUI <- function(id) {
   ns <- NS(id)
-  gridNames <- names(grids)
-  names(gridNames) <- unname(sapply(grids, function(gg) return(gg$name)))
-  algorithms <- list("ZEST" = "ZEST", "Full Threshold" = "FT", "Staircase 4-2" = "staircase")
   targets <- list("Point" = 0, "Square" = 1)
   tagList(
     fluidRow(
@@ -71,9 +68,6 @@ circle <- function(input, output, session) {
   ns <- session$ns
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
-  runParams <- reactiveVal(list(eye = "R", bs = data.frame(x = 15, y = -3),
-                                prl = data.frame(x = 0, y = 0),
-                                onh = data.frame(x = 15, y = -3)))
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
@@ -98,7 +92,7 @@ circle <- function(input, output, session) {
     invalidateLater(100)
     req(running)
     if(state == "run") { # run trial
-      runStep(runType)
+      runStep()
       state <<- "read"
     } else { # read results
       getTrialResults()
@@ -312,6 +306,7 @@ circle <- function(input, output, session) {
   observe({
     saveResults()
     newReports(TRUE)
+    newCircles(TRUE)
     msg("Results have been saved")
     removeModal()
   }) %>% bindEvent(input$save, ignoreInit = TRUE)
@@ -319,10 +314,10 @@ circle <- function(input, output, session) {
   # Control routines
   ##################
   # run search step
-  runStep <- function(type) {
-    if(type == "H")
+  runStep <- function() {
+    if(runType == "H")
       ShinySender$push(title = "opiStatement", message = "opiHeightStepRun")
-    if(type == "C")
+    if(runType == "C")
       ShinySender$push(title = "opiStatement", message = "opiCircleStepRun")
   }
   # get results from the trial and return if done
@@ -359,7 +354,7 @@ circle <- function(input, output, session) {
         updateLocations(resReceived)
         res <<- rbind(res, resReceived)
       }
-    } else  msg(errortxt(msgtxt$message))
+    } else msg(errortxt(msgtxt$message))
     resTrial(resReceived)
   }
   ##########

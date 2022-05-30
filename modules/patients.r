@@ -101,6 +101,9 @@ patients <- function(input, output, session) {
       showPatientFields()
       fillPatientFields(session, input$patientdb_rows_selected, patientTable)
       patient(selectPatient(input$patientdb_rows_selected, patientTable))
+      rp <- runParams()
+      rp$bs = data.frame(x = patient()$odbscx, y = patient()$odbscy)
+      runParams(rp)
     } else {
       disable("delPatient")
       hidePatientFields()
