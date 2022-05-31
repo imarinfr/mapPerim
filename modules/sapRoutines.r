@@ -132,9 +132,9 @@ testCatchTrial <- function(settings, pars) {
   if(res$seen) Sys.sleep(runif(1, 500, 1000) / 1000)  # TODO
   return(list(loc = pars$loc, x = stim$x, y = stim$y, level = pars$db,
               seen = res$seen, time = res$time, done = FALSE, th = pars$db,
-              trackEvents = ifelse(settings$machine == "Compass", sr$resp$num_track_events, NA),
-              motorFails = ifelse(settings$machine == "Compass", sr$resp$num_motor_fails, NA),
-              pupild = ifelse(settings$machine == "Compass", sr$resp$pupil_diam, NA),
+              trackEvents = ifelse(settings$machine == "Compass", res$num_track_events, NA),
+              motorFails = ifelse(settings$machine == "Compass", res$num_motor_fails, NA),
+              pupild = ifelse(settings$machine == "Compass", res$pupil_diam, NA),
               onset = onset))
 }
 # Staircase final function

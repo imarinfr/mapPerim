@@ -72,7 +72,7 @@ sap <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(sapResPlot(resTrial(), locs(), runParams(), foveadb()))
+  output$plotres <- renderPlot(sapPlot(resTrial(), locs(), runParams(), foveadb()))
   output$textres <- renderUI(renderResult(resTrial(), res, nrow(locs())))
   ##############
   # main control

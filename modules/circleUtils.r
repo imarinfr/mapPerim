@@ -235,8 +235,8 @@ prepareToSaveCircle <- function(patient, appParams, runParams, nreps, gh, ddb, t
   dat$pause <- secsToMins(res$tp[length(res$tp)])
   # compute response time SD and mean
   rt <- res$time[which(res$type == "N" & res$seen == TRUE)]
-  dat$respTimeMean <- round(mean(rt))
-  dat$respTimeSd <- round(sd(rt))
+  dat$respTimeMean <- round(mean(res$time))
+  dat$respTimeSd <- round(sd(res$time))
   # number of presentations and responses below 150 ms and above 600 ms
   dat$npres <- sum(res$type == "N")
   return(dat)
