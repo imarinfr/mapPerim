@@ -86,6 +86,9 @@ generateReport <- function(record, res, npoints) {
 # show report for static automated perimetry
 generateReportSap <- function(record, res, npoints) {
   id <- record$id
+  eye <- record$eye
+  date <- record$date
+  time <- record$time
   age <- record$age
   type <- record$type
   machine <- record$machine
@@ -113,6 +116,9 @@ generateReportSap <- function(record, res, npoints) {
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # patient info
   txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
+  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
+  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
+  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
   txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
   txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
   # test info
@@ -149,6 +155,9 @@ generateReportSap <- function(record, res, npoints) {
 # render report
 generateReportCircle <- function(record, res, npoints) {
   id <- record$id
+  eye <- record$eye
+  date <- record$date
+  time <- record$time
   age <- as.numeric(record$age)
   type <- record$type
   machine <- record$machine
@@ -169,6 +178,9 @@ generateReportCircle <- function(record, res, npoints) {
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # patient info
   txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
+  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
+  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
+  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
   txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
   txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
   # test info
@@ -176,7 +188,7 @@ generateReportCircle <- function(record, res, npoints) {
   txt <- paste(txt, "<strong>Circle Perimetry:</strong><br/>")
   txt <- paste(txt, "<strong>Suprathr level:</strong>", ddb, " dB<br/>")
   txt <- paste(txt, "<strong>General height:</strong>", gh, " dB<br/>")
-  txt <- paste(txt, "<strong>Reptitions:</strong>", nreps, "<br/>")
+  txt <- paste(txt, "<strong>Repetitions:</strong>", nreps, "<br/>")
   txt <- paste0(txt, "<br/>")
   # Progress, test time and pause time
   txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
