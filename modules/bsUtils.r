@@ -21,11 +21,11 @@ parseBsResults <- function(received, tt, tp) {
 bsPlot <- function(res, runParams, xstep1, ystep1) {
   ptcex <- 1
   eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
-  bscy <- runParams$bs$y
+  if(eye == "R") bsx <- runParams$bs$x
+  else bsx <- -runParams$bs$x
+  bsy <- runParams$bs$y
   templateBsPlot(eye)
-  points(bscx, bscy, pch = 21, cex = 3 * ptcex, col = "gray75", bg = "gray75")
+  points(bsx, bsy, pch = 21, cex = 3 * ptcex, col = "gray75", bg = "gray75")
   if(!is.null(res)) {
     # show current result
     if(eye == "L") res$x <- -res$x

@@ -59,11 +59,9 @@ sapPlot <- function(res, locs, runParams, foveadb) {
   alpha <- "CC"
   bglum <- 0.25
   eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
-  bscy <- runParams$bs$y
   templatePlotSap(locs, eye, bg = paste0("gray", round(100 * bglum)),
-               linCol = "gray50", ellipseColor = "gray10", bsx = bscx, bsy = bscy)
+               linCol = "gray50", ellipseColor = "gray10",
+               bsx = runParams$bs$x, bsy = runParams$bs$y)
   # unfinished symbols are presented in gray, finished symbols in black
   cols <- brewer.pal(8, "Dark2")[1:max(locs$w, na.rm = TRUE)]
   cols[1] <- "#FFFFFF"

@@ -80,11 +80,11 @@ parseCircleResults <- function(runType, received, tt, tp) {
 circleResPlot <- function(locs, runParams, runType, nreps) {
   ellipseColor <- "gray92"
   eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
-  bscy <- runParams$bs$y
+  if(eye == "R") bsx <- runParams$bs$x
+  else bsx <- -runParams$bs$x
+  bsy <- runParams$bs$y
   templatePlotCircle(eye)
-  draw.ellipse(bscx, bscy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
+  draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
   if(!is.null(locs)) {
     if(runType == "H") heightPlot(locs, eye)
     if(runType == "C") circlePlot(locs, eye, nreps)

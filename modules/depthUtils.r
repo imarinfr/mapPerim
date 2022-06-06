@@ -100,7 +100,8 @@ depthPlot <- function(locs, runParams) {
   cexSmall <- sc * 0.5
   cexBig <- 0.75
   eye <- runParams$eye
-  bsx <- runParams$bs$x
+  if(eye == "R") bsx <- runParams$bs$x
+  else bsx <- -runParams$bs$x
   bsy <- runParams$bs$y
   templatePlotDepth(eye)
   draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)

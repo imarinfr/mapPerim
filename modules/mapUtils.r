@@ -65,7 +65,8 @@ mapPlot <- function(locs, runParams) {
   cexMedium <- sc * 0.75
   cexBig <- sc * 1.25
   eye <- runParams$eye
-  bsx <- runParams$bs$x
+  if(eye == "R") bsx <- runParams$bs$x
+  else bsx <- -runParams$bs$x
   bsy <- runParams$bs$y
   templatePlotMap(eye)
   draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
