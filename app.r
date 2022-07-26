@@ -10,8 +10,7 @@ library(plotrix)
 library(txtq)
 library(future)
 library(promises)
-library(psyphy)
-library(deldir)
+library(spatstat.geom)
 library(visualFields)
 # prepare to run processes in parallel
 plan(multisession, split = TRUE)
@@ -29,6 +28,7 @@ source("modules/depth.r", local = TRUE)
 source("modules/kinetic.r", local = TRUE)
 source("modules/report.r", local = TRUE)
 source("modules/utils.r", local = TRUE)
+source("modules/spatUtils.r", local = TRUE)
 source("modules/gridgenUtils.r", local = TRUE)
 source("modules/patientUtils.r", local = TRUE)
 source("modules/bsUtils.r", local = TRUE)
@@ -65,16 +65,16 @@ ui <- dashboardPage(
   dashboardHeader(title = "OPI app"),
   dashboardSidebar(
     useShinyjs(),
-    actionButton("settingsbtn", label = "Settings", icon = icon("cog"), width = "90%"),
-    actionButton("gridgenbtn", label = "Grid Generator", icon = icon("border-none"), width = "90%"),
-    actionButton("patientsbtn", label = "Patients", icon = icon("user"), width = "90%", disabled = TRUE),
-    actionButton("bsbtn", label = "Search Blind Spot", icon = icon("circle"), width = "90%"),
-    actionButton("sapbtn", label = "Static Automated Perimetry", icon = icon("sad-cry"), width = "90%"),
-    actionButton("circlebtn", label = "Circle Perimetry", icon = icon("spinner"), width = "90%"),
-    actionButton("mapbtn", label = "Map Perimetry", icon = icon("braille"), width = "90%"),
-    actionButton("depthbtn", label = "Depth Perimetry", icon = icon("gitter"), width = "90%"),
-    actionButton("kineticbtn", label = "Kinetic Perimetry", icon = icon("bacon"), width = "90%"),
-    actionButton("reportbtn", label = "Reports", icon = icon("file-alt"), width = "90%")
+    actionButton("settingsbtn", label = "Settings", icon = icon("wrench",  lib = "glyphicon"), width = "90%"),
+    actionButton("gridgenbtn", label = "Grid Generator", icon = icon("cog",  lib = "glyphicon"), width = "90%"),
+    actionButton("patientsbtn", label = "Patients", icon = icon("user",  lib = "glyphicon"), width = "90%", disabled = TRUE),
+    actionButton("bsbtn", label = "Search Blind Spot", icon = icon("search",  lib = "glyphicon"), width = "90%"),
+    actionButton("sapbtn", label = "Static Perimetry", icon = icon("th",  lib = "glyphicon"), width = "90%"),
+    actionButton("circlebtn", label = "Circle Perimetry", icon = icon("repeat",  lib = "glyphicon"), width = "90%"),
+    actionButton("mapbtn", label = "Map Perimetry", icon = icon("map-marker",  lib = "glyphicon"), width = "90%"),
+    actionButton("depthbtn", label = "Depth Perimetry", icon = icon("signal",  lib = "glyphicon"), width = "90%"),
+    actionButton("kineticbtn", label = "Kinetic Perimetry", icon = icon("random",  lib = "glyphicon"), width = "90%"),
+    actionButton("reportbtn", label = "Reports", icon = icon("file",  lib = "glyphicon"), width = "90%")
   ),
   dashboardBody(
     uiOutput("tab")

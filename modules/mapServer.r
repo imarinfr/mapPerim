@@ -61,16 +61,30 @@ server <- future({
           setup <- mapSetup(appParams, pars, locs)
           states <- setup$states
           settings <- setup$settings
-          if(!is.null(settings))
-            res <- NULL
-          else
-            res <- "Wrong test settings"
-        } else
-          res <- "Failed to receive test locations"
+          if(!is.null(settings)) res <- NULL
+          else res <- "Wrong test settings"
+        } else res <- "Failed to receive test locations"
       }, error = function(e) e$message)
-      if(is.null(res)) {
+      if(is.null(res))
         ShinyReceiver$push("OK", "OPI server: test locations and settings ready")
-      } else
+      else
+        ShinyReceiver$push("ERR", paste("OPI server:", res))
+    }
+    #######################################
+    # OPI scotoma mapping add new locations
+    #######################################
+    if(cmd == "opiMapOpenNewLocs") {
+      res <- tryCatch({
+        while(ShinySender$empty()) Sys.sleep(0.1)
+        idx <- receiveNewLocs(ShinySender$pop()$message)
+        if(!is.null(idx)) {
+          settings$unfinished <- c(settings$unfinished, idx)
+          res <- NULL
+        } else res <- "Failed to receive test locations"
+      }, error = function(e) e$message)
+      if(is.null(res))
+        ShinyReceiver$push("OK", "OPI server: test locations added succesfully")
+      else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
     ##############################
@@ -84,7 +98,7 @@ server <- future({
         # update states and settings
         states <- sr$states
         settings <- sr$settings
-        NULL
+        res <- NULL
       }, error = function(e) e$message)
       if(is.null(res)) { # if all good, inform, then send results
         ShinyReceiver$push("OK", "OPI server: test step successful")
@@ -102,6 +116,7 @@ globals = list(appParams = appParams,
                parseMessage = parseMessage,
                returnInitResults = returnInitResults,
                receiveMapLocs = receiveMapLocs,
+               receiveNewLocs = receiveNewLocs,
                mapSetup = mapSetup,
                mapStep = mapStep,
                returnMapResults = returnMapResults),

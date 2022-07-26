@@ -48,6 +48,24 @@ getPatientAge <- function(dob, date) {
   if(length(idx) > 0) age[idx]  <- age[idx] - 1
   return(age)
 }
+# get mean normal sensitivity
+getMeanNormalSensitivity <- function(locs, age) {
+  coords <- locmaps$p24d2$coord
+  coords$s <- c(normvals$sunyiu_24d2$agem$model(age))
+  coords <- coords[!is.na(coords$s),]
+  th <- rep(NA, nrow(locs))
+  for(i in 1:nrow(locs)) {
+    dist <- sqrt((locs$x[i] - coords$x)^2 + (locs$y[i] - coords$y)^2)
+    idx <- order(dist)[1:4]
+    dist <- dist[idx]
+    s <- coords$s[idx]
+    if(any(dist == 0) || sum(dist <= 6) < 2)
+      th[i] <- s[which.min(dist)]
+    else
+      th[i] <- weighted.mean(s, 1 / dist)
+  }
+  return(th)
+}
 # set background
 setBackground <- function(machine, x, y, target, tracking) {
   if(machine == "Compass")

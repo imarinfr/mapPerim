@@ -205,18 +205,17 @@ renderDepthResult <- function(trialRes, res, npoints) {
   txt <- paste(txt, "<strong>False Positives:</strong>", fp, "of", fpt)
   txt <- paste0(txt, " (", fpp, "%)<br/>")
   txt <- paste(txt, "<strong>False Negatives:</strong>", fn, "of", fnt)
-  txt <- paste0(txt, " (", fnp, "%)<br/><br/>")
-  # Response Times
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
+  txt <- paste0(txt, " (", fnp, "%)<br/>")
   # Progress
   txt <- paste(txt, "<strong>Finished:</strong>", nfinished, "of", npoints)
-  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * nfinished / npoints)), "%)<br/><br/>")
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/><br/>")
+  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * nfinished / npoints)), "%)<br/>")
+  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
+  # Response Times
+  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
+  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/>")
   # test time and pause time
   txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
   txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
-  txt <- paste0(txt, "<br/>")
   return(HTML(txt))
 }
 # prepare results to save

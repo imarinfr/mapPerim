@@ -178,7 +178,7 @@ circle.step <- function(state) {
   return(list(state = state, resp = resp))
 }
 circle.stop <- function(state)
-  return(length(state$responses) == state$nreps)
+  return(any(state$responses) || length(state$responses) == state$nreps)
 circle.final <- function(state)
   return(sum(state$responses) / length(state$responses))
 # send test results to client

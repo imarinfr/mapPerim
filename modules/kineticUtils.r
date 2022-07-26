@@ -140,18 +140,17 @@ renderKineticResult <- function(trialRes, res, npoints) {
   txt <- paste(txt, "<strong>Stimulus y:</strong>", y, "<br/>")
   txt <- paste(txt, "<strong>Level:</strong>", level, "<br/><br/>")
   txt <- paste0(txt, seentxt, "<br/><br/>")
-  # Response Times
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
   # Progress
   txt <- paste(txt, "<strong>Seen:</strong>", nseen, "<br/>")
   txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
   txt <- paste(txt, "<strong>Finished:</strong>", nfinished, "of", npoints)
-  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * nfinished / npoints)), "%)<br/><br/>")
+  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * nfinished / npoints)), "%)<br/>")
+  # Response Times
+  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
+  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/>")
   # test time and pause time
   txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
   txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
-  txt <- paste0(txt, "<br/>")
   return(HTML(txt))
 }
 # prepare results to save

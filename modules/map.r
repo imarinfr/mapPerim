@@ -3,32 +3,51 @@ mapUI <- function(id) {
   targets <- list("Point" = 0, "Square" = 1)
   tagList(
     fluidRow(
-      column(3,
-        htmlOutput(ns("patient")),
-        htmlOutput(ns("initInfo"))
+      column(7,
+        fluidRow(
+          column(6,
+            htmlOutput(ns("patient")),
+            htmlOutput(ns("initInfo"))
+          ),
+          column(6,
+            fluidRow(
+              column(7, selectInput(ns("target"), "Fixation", choices = targets, selected = 0)),
+              column(5, numericInput(ns("nreps"), "Reps", value = 2))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = 2)),
+              column(6, numericInput(ns("extent"), "Extent (\u00B0)", value = 4))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("score"), "Score", value = 2)),
+              column(6, numericInput(ns("size"), "Size", value = 0.43))
+            ),
+            fluidRow(
+              column(5, numericInput(ns("proj"), "Proj (\u00B0)", value = 3)),
+              column(7, checkboxInput(ns("space"), "Space", value = FALSE))
+            )
+          )
+        )
       ),
-      column(3,
-        fluidRow(
-          column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
-        ),
-        fluidRow(
-          column(6, numericInput(ns("res"), "Res (\u00B0)", value = 1)),
-          column(6, numericInput(ns("nreps"), "Reps", value = 2))
-        ),
-        fluidRow(
-          column(6, numericInput(ns("par3"), "PAR3", value = 3)),
-        ),
-        br(), br(), br(), br()
-      ),
-      column(6,
+      column(5,
         fluidRow(
           column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE)),
           column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "circle", inline = TRUE))
         ),
+        br(),
         fluidRow(
-          column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 75%"))
+          column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 70%"))
         )
       )
+    ),
+    br(),
+    fluidRow(
+      column(2, numericInput(ns("rmin"), "R min", value = 6)),
+      column(2, numericInput(ns("rmax"), "R max", value = 30)),
+      column(2, numericInput(ns("xmin"), "X min", value = -30)),
+      column(2, numericInput(ns("xmax"), "X max", value = 30)),
+      column(2, numericInput(ns("ymin"), "Y min", value = -30)),
+      column(2, numericInput(ns("ymax"), "Y max", value = 30))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
@@ -57,16 +76,17 @@ mapUI <- function(id) {
 
 map <- function(input, output, session) {
   ns <- session$ns
-  psel <- reactive(!is.null(input$priorTests_rows_selected))
+  tsel <- reactive(!is.null(input$priorTests_rows_selected))
+  row <- NULL
   priorsTable <- NULL
   priorTests <- reactiveVal(NULL)
+  priorTestsProxy  <- dataTableProxy("priorTests")
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
-  res <- NULL
-  locs <- reactiveVal(NULL)
+  alg <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
   #########
@@ -76,8 +96,8 @@ map <- function(input, output, session) {
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$priorTests <- renderDataTable(priorTests())
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(mapPlot(locs(), runParams()))
-  output$textres <- renderUI(renderMapResult(resTrial(), res, nrow(locs())))
+  output$plotres <- renderPlot(mapPlot(alg(), runParams(), input$space))
+  output$textres <- renderUI(renderMapResult(resTrial(), alg()))
   #########################
   # select prior tests data
   #########################
@@ -103,15 +123,48 @@ map <- function(input, output, session) {
     newMaps(FALSE)
   }) %>% bindEvent(newMaps(), ignoreInit = TRUE)
   # selected prior test
+  observe({ # check if a patient has been selected or deselected
+    if(!running) {
+      if(tsel()) {
+        row <<- input$priorTests_rows_selected
+        fillAlg()
+      } else {
+        alg(NULL)
+        disableElements("map")
+      }
+    } else selectRows(priorTestsProxy, row)
+  }) %>% bindEvent(tsel(), ignoreInit = TRUE)
+  # change resolution, boundary parameters, etc
   observe({
-    if(psel()) {# check if a patient has been selected or deselected
-      locs(getPriorTestLocationsMap(priorsTable[input$priorTests_rows_selected,], input$prior))
-      if(opiInitialized()) enableElements("map")
-    } else {
-      locs(NULL)
-      disableElements("map")
-    }
-  }) %>% bindEvent(psel(), ignoreInit = TRUE)
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$extent, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$size, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$resolution, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$score, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$rmax, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$xmin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$xmax, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$ymin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillAlg()
+  }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   ##############
   # main control
   ##############
@@ -236,15 +289,22 @@ map <- function(input, output, session) {
   observe({
     statement <- paste("opiMapInit", runParams()$eye, input$nreps)
     ShinySender$push(title = "opiStatement", message = statement)
-    sendMapLocs(locs())
+    sendMapLocs(alg()$locs)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
-      disableMapRunElements()
-      enableElements(c("pause", "stop"))
-      msg(paste("Running scotoma mapping perimetry for eye", runParams()$eye))
-      initRunVariables()
-      running <<- TRUE
+      statement <- paste("opiMapOpenNewLocs")
+      ShinySender$push(title = "opiStatement", message = statement)
+      sendNewLocs(which(alg()$locs$stage == 1))
+      while(ShinyReceiver$empty()) Sys.sleep(0.1)
+      msgtxt <- ShinyReceiver$pop()
+      if(msgtxt$title == "OK") {
+        disableMapRunElements()
+        enableElements(c("pause", "stop"))
+        msg(paste("Running scotoma mapping perimetry for eye", runParams()$eye))
+        initRunVariables()
+        running <<- TRUE
+        } else msg(errortxt(msgtxt$message))
     } else msg(errortxt(msgtxt$message))
     removeModal()
     Sys.sleep(0.5)
@@ -297,12 +357,16 @@ map <- function(input, output, session) {
   # get results from the trial and return if done
   getTrialResults <- function() {
     resTrial(readResults())
-    if(!is.null(resTrial())) {
-      if(resTrial()$done) {
-        running <<- FALSE
-        finished(TRUE)
+    if(!is.null(resTrial()))
+      if(all(alg()$locs$done[alg()$locs$region > 0])) {
+        txt <- paste("Selecting test locations for stage ", alg()$stage + 1)
+        showModal(modalDialog(title = "Adpative algorithm update", txt, footer = NULL))
+        if(nextStage() && all(alg()$locs$done[alg()$locs$region > 0])) { # we are done
+            running <<- FALSE
+            finished(TRUE)
+        }
+        removeModal()
       }
-    }
   }
   # read results
   readResults <- function() {
@@ -322,7 +386,9 @@ map <- function(input, output, session) {
         msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived)) {
         updateLocations(resReceived)
-        res <<- rbind(res, resReceived)
+        aa <- alg()
+        aa$res <- rbind(aa$res, resReceived)
+        alg(aa)
       }
     } else msg(errortxt(msgtxt$message))
     return(resReceived)
@@ -330,6 +396,17 @@ map <- function(input, output, session) {
   ##########
   # Routines
   ##########
+  fillAlg <- function() {
+    showModal(modalDialog(title = "Adpative algorithm initialization", "Selecting initial test locations", footer = NULL))
+    alg(initialTestLocations(priorsTable[row,], input$prior, input$nreps,
+                             input$resolution, input$extent, input$score, input$size,
+                             input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    removeModal()
+    if(is.null(alg())) {
+      disableElements("map")
+      errorMessage("No test regions found")
+    } else if(opiInitialized()) enableElements("map")
+  }
   initRunVariables <- function() {
     resTrial(NA) # to force refresh
     resTrial(NULL)
@@ -338,16 +415,50 @@ map <- function(input, output, session) {
     # reset time counters
     tp0 <<- tt <<- tp <<- 0
     tt0 <<- Sys.time()
-    res <<- NULL
+    aa <- alg()
+    aa$res <- data.frame()
+    alg(aa)
   }
   updateLocations <- function(resReceived) {
-    ll <- locs()
-    idx <- which(ll$x == resReceived$x & ll$y == resReceived$y)
-    ll$level[idx] <- resReceived$level
-    ll$th[idx] <- resReceived$th
-    ll$seen[idx] <- resReceived$seen
-    ll$done[idx] <- resReceived$done
-    locs(ll)
+    aa <- alg()
+    idx <- which(aa$locs$x == resReceived$x & aa$locs$y == resReceived$y)
+    aa$locs$level[idx] <- resReceived$level
+    aa$locs$th[idx] <- resReceived$th
+    aa$locs$seen[idx] <- resReceived$seen
+    aa$locs$done[idx] <- resReceived$done
+    alg(aa)
+  }
+  nextStage <- function() {
+    # get current state parameters
+    aa <- alg()
+    aa$locs <- scotomata(alg()$locs, alg()$tiles)
+    stage <- alg()$stage + 1
+    aa$r <- aa$r + input$proj
+    # fit scotoma paths from current results
+    paths <- lapply(1:max(aa$locs$scotoma), function(scotoma)
+      scotomaPaths(aa$locs, aa$subj$bscx, aa$subj$bscy, scotoma, input$resolution))
+    paths[sapply(paths, is.null)] <- aa$paths[sapply(paths, is.null)]
+    aa$paths <- paths
+    # project the paths
+    aa$locs$region <- locsRegions(aa$locs, aa$paths, aa$subj$bscx, aa$subj$bscy, aa$resolution, aa$extent, aa$r)
+    # select locations inside the projected scotoma
+    aa$locs$stage[aa$locs$region > 0 & aa$locs$stage == 0] <- stage
+    idx <- which(aa$locs$stage == stage)
+    if(length(idx) == 0 ) return(TRUE) # if no new locations, then return
+    # if new test locations, then send them to server
+    statement <- paste("opiMapOpenNewLocs")
+    ShinySender$push(title = "opiStatement", message = statement)
+    sendNewLocs(idx)
+    while(ShinyReceiver$empty()) Sys.sleep(0.1)
+    msgtxt <- ShinyReceiver$pop()
+    if(msgtxt$title == "OK") {
+      # update algorithm state
+      aa$stage <- stage
+      alg(aa)
+      msg(paste("Stage ", stage, " for mapping perimetry started for eye", runParams()$eye))
+      return(TRUE)
+    } else msg(errortxt(msgtxt$message))
+    return(FALSE) # something went wrong
   }
   saveResults <- function() {
     systime  <- Sys.time()
@@ -362,14 +473,15 @@ map <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveMap(patient(), appParams, runParams(), input$nreps,
-                            input$tracking, tdate, ttime, input$comments, res)
+    dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking, tdate, ttime, input$comments)
     # if file exist, append result
     if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
     # save test results for the patient and generate pdf
-    write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(alg()$res, file = fnamelog, row.names = FALSE)
+    locs <- scotomata(alg()$locs, alg()$tiles)
+    locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
+    write.csv(locs[locs$region > 0, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
     write.csv(dat, file = fname, row.names = FALSE)
-    #savePDFMap(fnamePdf, tail(dat, 1), locs(), res)
+    #savePDFMap(fnamePdf, tail(dat, 1), alg()$locs, alg()$res)
   }
 }

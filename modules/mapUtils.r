@@ -1,7 +1,7 @@
 enableMapRunElements <- function()
-  enableElements(c("close", "prior", "map", "target", "tracking", "res", "nreps"))
+  enableElements(c("close", "prior", "map", "target", "tracking", "resolution", "extent", "size", "proj", "nreps", "score", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 disableMapRunElements <- function()
-  disableElements(c("close", "prior", "map", "target", "tracking", "res", "nreps"))
+  disableElements(c("close", "prior", "map", "target", "tracking", "resolution", "extent", "size", "proj", "nreps", "score", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 # fill table with circle tests for the patient
 fillPriorTestTableMap <- function(patient, prior) {
   if(is.null(patient) || is.na(patient$id)) return(NULL)
@@ -26,19 +26,101 @@ formatPriorTestTableMap <- function(priorTable) {
   return(table)
 }
 # get locations from prior test
-getPriorTestLocationsMap <- function(priorTest, prior) {
-  fname <- paste0("results/logs/", paste(priorTest$id, prior, "locs",
-                  gsub("-", "", priorTest$date),
-                  gsub(":", "", priorTest$time), sep = "_"), ".csv")
-  locs <- read.csv(fname, stringsAsFactors = FALSE)
-  locs$seen <- NA
-  locs$done <- NA
-  return(locs[locs$level < 1,])
+getPriorTestLocations <- function(subj, prior) {
+  fname <- paste0("results/logs/", paste(subj$id, prior, "locs",
+                                         gsub("-", "", subj$date),
+                                         gsub(":", "", subj$time), sep = "_"), ".csv")
+  return(read.csv(fname, stringsAsFactors = FALSE))
 }
+# gets the scotoma paths from a prior circle test
+priorScotomaPaths <- function(subj, locs, score, resolution) {
+  locs$x <- locs$x - subj$bscx
+  locs$y <- locs$y - subj$bscy
+  r <- max(sqrt(locs$x^2 + locs$y^2))
+  locs$scotoma <- 0
+  tiles <- dirichlet(ppp(locs$x, locs$y, setminus.owin(
+    owin(poly = circularHull(r + resolution)), owin(poly = innerHull()))))$tiles
+  locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles))))
+  if(length(locidxs) == 0) return(NULL)
+  nscotoma <- 0
+  for(loc in locidxs) {
+    if(locs$scotoma[loc] != 0) next # already assigned to a scotoma
+    # if any of its neighbors have already been assigned, then this location and neighbors belong to the same scotoma
+    nn <-  neighbors(loc, locs, tiles)
+    nn <- nn[nn %in% locidxs] # keep only damaged locations
+    if(length(nn) > 0) nnscotoma <- max(locs$scotoma[nn])
+    else nnscotoma <- 0
+    if(nnscotoma != 0) locs$scotoma[c(loc, nn)] <- nnscotoma
+    else { # otherwise it is a new scotoma and all neighbors should be assigned that scotoma number
+      nscotoma <- nscotoma + 1
+      locs$scotoma[c(loc, nn)] <- nscotoma
+    }
+  }
+  locs <- filterScotomata(scotomata(locs, tiles), score)
+  if(sum(locs$scotoma) == 0) return(NULL)
+  paths <- lapply(1:max(locs$scotoma), function(scotoma) scotomaPaths(locs, 0, 0, scotoma, resolution))
+  paths[sapply(paths, is.null)] <- NULL
+  return(list(r = r, paths = paths))
+}
+# generate the space of test locations
+buildSpace <- function(bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, res) {
+  if(rmax <= rmin | xmax <= xmin | ymax <= ymin | res <= 0) return(NULL)
+  x <- seq(xmin, xmax, by = res)
+  y <- seq(ymax, ymin, by = -res)
+  locs <- data.frame(x = rep(x, times = length(y)), y = rep(y, each = length(x)))
+  locs$r <- sqrt((locs$x - bscx)^2 + (locs$y - bscy)^2)
+  idx <- locs$r >= rmin & locs$r <= rmax
+  if(sum(idx) == 0) return(NULL)
+  locs$scotoma <- 0
+  return(locs[idx,])
+}
+# compute initial test locations
+initialTestLocations <- function(subj, prior, nreps, resolution, extent, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
+  alg <- list(subj = subj, rmin = rmin, rmax = rmax, xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
+              nreps = nreps, resolution = resolution, extent = extent, score = score, stage = 1,
+              paths = list(mid = NULL, min = NULL, max = NULL),
+              locs = NA, tiles = NA, res = data.frame(), r = NA)
+  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
+  alg$r <- priorPaths$r
+  alg$paths <- priorPaths$paths
+  if(length(alg$paths) == 0) return(NULL)
+  alg$locs <- buildSpace(subj$bscx, subj$bscy, rmin, rmax, xmin, xmax, ymin, ymax, resolution)
+  if(is.null(alg$locs)) return(NULL)
+  alg$tiles <- lapply(1:nrow(alg$locs), function(i)
+    owin(xrange = alg$locs$x[i] + resolution / 2 * c(-1, 1), yrange = alg$locs$y[i] + resolution / 2 * c(-1, 1)))
+  alg$locs$region <- locsRegions(alg$locs, alg$paths, subj$bscx, subj$bscy, resolution, extent, alg$r)
+  if(sum(alg$locs$region) == 0) return(NULL)
+  alg$locs$stage <- 0
+  alg$locs$stage[alg$locs$region > 0] <- alg$stage
+  alg$locs$size <- size
+  ddb <- subj$gh - subj$dbOffset
+  alg$locs$th <- round(getMeanNormalSensitivity(alg$locs, subj$age) + ddb, 1)
+  alg$locs$level <- 1
+  alg$locs$seen <- NA
+  alg$locs$done <- FALSE
+  return(alg)
+}
+# check if we are done
+alldone <- function(alg) {
+  return(FALSE)
+}
+# computes the size of the a scotoma and returns it along with minimum and maximum width
+testArea <- function(alg)
+  return(sum(sapply(1:max(alg$locs$region), function(region)
+    regionArea(alg$locs, alg$resolution, region))))
+# computes the size of the a scotoma and returns it along with minimum and maximum width
+scotomataArea <- function(alg)
+  return(sum(sapply(1:max(alg$locs$region), function(region)
+    scotomaArea(alg$locs, alg$resolution, region))))
 # send generated circle locations
 sendMapLocs <- function(locs) {
   msg <- paste(c(nrow(locs), locs$x, locs$y, locs$size, locs$th), collapse = " ")
   ShinySender$push(title = "locs", message = msg)
+}
+# send locations to open 
+sendNewLocs <- function(idx) {
+  msg <- paste(idx, collapse = " ")
+  ShinySender$push(title = "indices", message = msg)
 }
 # parse results of scotoma mapping perimetry
 parseMapResults <- function(received, tt, tp) {
@@ -58,36 +140,45 @@ parseMapResults <- function(received, tt, tp) {
                     pupild = pupild, tt = tt, tp = tp, onset = onset))
 }
 # show results of scotoma mapping perimetry
-mapPlot <- function(locs, runParams) {
-  ellipseColor <- "gray92"
-  sc <- 0.5
-  cexSmall <- sc * 0.5
-  cexMedium <- sc * 0.75
-  cexBig <- sc * 1.25
+mapPlot <- function(alg, runParams, space) {
+  cexMini <- 0.1
+  cexSmall <- 0.25
+  cexMedium <- 0.5
+  cexBig <- 0.75
+  scotomaCol <- "#FF000040"
   eye <- runParams$eye
-  if(eye == "R") bsx <- runParams$bs$x
-  else bsx <- -runParams$bs$x
-  bsy <- runParams$bs$y
-  templatePlotMap(eye)
-  draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
-  if(!is.null(locs)) {
-    if(eye == "L") locs$x <- -locs$x
-    seen <- locs$level == 1
-    notSeen <- locs$level < 1
+  if(eye == "R") bscx <- runParams$bs$x
+  else bscx <- -runParams$bs$x
+  bscy <- runParams$bs$y
+  templatePlotMap(eye, bscx, bscy, alg$rmin, alg$rmax, alg$xmin, alg$xmax, alg$ymin, alg$ymax, alg$resolution)
+  if(!is.null(alg) && !is.null(alg$locs)) {
+    for(region in unique(alg$locs$region[alg$locs$region > 0]))
+      plot(shift(alg$paths[[region]]$poly, vec = c(bscx, bscy)), add = TRUE, col = scotomaCol, border = scotomaCol)
+    if(space)
+      points(alg$locs$x[alg$locs$region == 0], alg$locs$y[alg$locs$region == 0], pch = 19, cex = cexMini, col = "gray")
+    locs <- alg$locs[alg$locs$region > 0,]
+    isna <- is.na(locs$seen)
+    seen <- !isna & !is.na(locs$level) & locs$level == 1
+    notSeen <- !isna & !is.na(locs$level) & locs$level < 1
+    if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
     if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray25")
     if(any(notSeen)) {
       locs <- locs[notSeen,]
+      done <- locs$done
       cols <- rep("#FDAE61", nrow(locs))
       cols[locs$level == 0] <- "#A50026"
-      points(locs$x, locs$y, pch = 19, cex = cexBig,  col = cols)
+      points(locs$x[!done], locs$y[!done], pch = 19, cex = cexMedium,  col = cols[!done])
+      points(locs$x[done], locs$y[done], pch = 19, cex = cexBig,  col = cols[done])
     }
   }
 }
 # template of the plot
-templatePlotMap <- function(eye, xlim = c(-30, 30), ylim = c(-30, 30),
-                               expf = 1.05, lty = 1, lwd = 1,
-                               bg = "white", ps = 9, linCol = "lightgray",
-                               new = FALSE) {
+templatePlotMap <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, resolution,
+                            xlim = c(-30, 30), ylim = c(-30, 30),
+                            expf = 1.05, lty = 1, lwd = 1,
+                            bg = "white", ps = 9, linCol = "lightgray",
+                            ellipseColor = "gray92", new = FALSE) {
+  offset <- 0.5
   rad <- 1.5
   par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
   if(eye == "L") xlim <- xlim[2:1]
@@ -115,10 +206,33 @@ templatePlotMap <- function(eye, xlim = c(-30, 30), ylim = c(-30, 30),
     lines(x, y, col = linCol, lty = lty, lwd = lwd)
     l <- l + 10
   }
+  # ellipse
+  draw.ellipse(bscx, bscy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
+  # adaptive test limits
+  if(!is.null(rmin))
+    plot(intersect.owin(setminus.owin(shift(owin(poly = circularHull(rmax + resolution)), c(bscx, bscy)),
+                                      shift(owin(poly = innerHull()), c(bscx, bscy))),
+                        owin(xrange = c(xmin - offset, xmax + offset),
+                             yrange = c(ymin - offset, ymax + offset))), add = TRUE, lty = 3)
+}
+# get paths from rmin to rmax, with r the distance from the blind spot
+getPaths <- function(path, rmin, rmax) {
+  res <- 0.01
+  r <- seq(0, 100, by = jres)
+  xymin <- path$min(r)
+  xymid <- path$mid(r)
+  xymax <- path$max(r)
+  rrmin <- polar(xymin)$r
+  rrmid <- polar(xymid)$r
+  rrmax <- polar(xymax)$r
+  return(list(
+    min = xymin[rrmin >= rmin & rrmin <= rmax,],
+    mid = xymid[rrmid >= rmin & rrmid <= rmax,],
+    max = xymax[rrmax >= rmin & rrmax <= rmax,]
+  ))
 }
 # render results of scotoma mapping perimetry
-renderMapResult <- function(trialRes, res, npoints) {
-  if(is.null(npoints)) npoints <- 0
+renderMapResult <- function(trialRes, alg) {
   if(is.null(trialRes)) {
     seentxt <- level <- x <- y <- time <- ""
   } else {
@@ -133,23 +247,32 @@ renderMapResult <- function(trialRes, res, npoints) {
     } else
       seentxt <- paste(seentxt, "<strong>not seen</strong>")
   }
-  if(is.null(res)) {
+  if(is.null(alg$locs)) {
+    npoints <- scotomata <- sperc <- tarea <- width <- 0
+  } else {
+    npoints <- sum(alg$locs$stage > 0)
+    scotomata <- length(unique(alg$locs$region[alg$locs$region > 0]))
+    tarea <- round(testArea(alg))
+    sperc <- round(100 * scotomataArea(alg) / testArea(alg))
+  }
+  if(is.null(alg) || nrow(alg$res) == 0) {
     rtsd <- rtm <- ""
-    nfinished <- npres <- nseen <- fp <- fpt <- fpp <- fn <- fnt <- fnp <- 0
+    stage <- nfinished <- npres <- nseen <- fp <- fpt <- fpp <- fn <- fnt <- fnp <- 0
     tttxt <- tptxt <- "00:00"
   } else {
-    npres <- length(res$seen)
-    nfinished <- sum(res$done)
-    nseen <- sum(res$level > 0)
+    stage <- alg$stage
+    npres <- length(alg$res$seen)
+    nfinished <- sum(alg$locs$done)
+    nseen <- sum(alg$res$level > 0)
     # compute response time SD and mean
-    rt <- res$time[res$seen == TRUE]
+    rt <- alg$res$time[alg$res$seen == TRUE]
     if(length(rt) > 1) { # can only calculate SD if there are more than 2 response times available
       rtm  <- round(mean(rt))
       rtsd <- round(sd(rt))
     } else rtsd <- rtm <- ""
     # calculate test time and pause time
-    tttxt <- secsToMins(res$tt[length(res$tt)])  
-    tptxt <- secsToMins(res$tp[length(res$tp)])
+    tttxt <- secsToMins(alg$res$tt[length(alg$res$tt)])  
+    tptxt <- secsToMins(alg$res$tp[length(alg$res$tp)])
   }
   if(x != "") x <- paste(x, "degrees")
   if(y != "") y <- paste(y, "degrees")
@@ -157,45 +280,51 @@ renderMapResult <- function(trialRes, res, npoints) {
   if(rtm != "") rtm <- paste(rtm, "ms")
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # get state text
-  txt <- paste("<strong>Stimulus x:</strong>", x, "<br/>")
+  txt <- paste("<strong>Stage:</strong>", stage, "<br/>")
+  txt <- paste(txt, "<strong>Stimulus x:</strong>", x, "<br/>")
   txt <- paste(txt, "<strong>Stimulus y:</strong>", y, "<br/>")
   txt <- paste(txt, "<strong>Level:</strong>", level, "<br/><br/>")
   txt <- paste0(txt, seentxt, "<br/><br/>")
-  # Response Times
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
+  # brief scotoma stats
+  txt <- paste0(txt, "<strong>Number of Scotomata:</strong> ", scotomata, "<br/>")
+  txt <- paste0(txt, "<strong>Test Area:</strong> ", tarea, "\u00B0\u00B2<br/>")
+  txt <- paste0(txt, "<strong>Percentage Damaged:</strong> ", sperc, "%<br/>")
   # Progress
   txt <- paste(txt, "<strong>Seen:</strong>", nseen, "<br/>")
   txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
   txt <- paste(txt, "<strong>Finished:</strong>", nfinished, "of", npoints)
-  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * nfinished / npoints)), "%)<br/><br/>")
+  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * nfinished / npoints)), "%)<br/>")
+  # Response Times
+  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
+  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/>")
   # test time and pause time
   txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
   txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
-  txt <- paste0(txt, "<br/>")
   return(HTML(txt))
 }
 # prepare results to save
-prepareToSaveMap <- function(patient, appParams, runParams, nreps, tracking, tdate, ttime, comments, res) {
-  dat <- data.frame(id = patient$id, eye = runParams$eye, date = tdate, time = ttime,
-                    testType = "map", machine = appParams$machine, age = patient$age,
-                    type = patient$type, nreps = nreps,
-                    presTime = appParams$presTime, respWin = appParams$respWin,
-                    guess = appParams$guess, priorSd = appParams$priorSd, tracking = tracking,
+prepareToSaveMap <- function(alg, appParams, runParams, tracking, tdate, ttime, comments) {
+  dat <- data.frame(id = alg$subj$id, eye = alg$subj$eye, date = tdate, time = ttime, testType = "map",
+                    machine = appParams$machine, priorType = alg$subj$testType,
+                    priorDate = alg$subj$date, priorTime = alg$subj$time,
+                    age = alg$subj$age, gh = alg$subj$gh, dbOffset = alg$subj$dbOffset,
+                    type = alg$subj$type, nreps = alg$nreps, rmin = alg$rmin, rmax = alg$rmax,
+                    xmin = alg$xmin, xmax = alg$xmax, ymin = alg$ymin, ymax = alg$ymax,
+                    score = alg$score, resolution = alg$resolution, extent = alg$extent,
+                    presTime = appParams$presTime, respWin = appParams$respWin, tracking = tracking,
                     prlx = runParams$prl$x, prly = runParams$prl$y,
                     onhx = runParams$onh$x, onhy = runParams$onh$y,
-                    bscx = ifelse(runParams$eye == "R", patient$odbscx, patient$osbscx),
-                    bscy = ifelse(runParams$eye == "R", patient$odbscy, patient$osbscy),
+                    bscx = alg$subj$bscx, bscy = alg$subj$bscy,
                     npres = NA, respTimeMean = NA, respTimeSd = NA,
                     duration = NA, pause = NA, comments = comments)
   # test and pause time
-  dat$duration <- secsToMins(res$tt[length(res$tt)])
-  dat$pause <- secsToMins(res$tp[length(res$tp)])
+  dat$duration <- secsToMins(alg$res$tt[length(alg$res$tt)])
+  dat$pause <- secsToMins(alg$res$tp[length(alg$res$tp)])
   # compute response time SD and mean
-  rt <- res$time[which(res$type == "N" & res$seen == TRUE)]
+  rt <- alg$res$time[which(alg$res$seen == TRUE)]
   dat$respTimeMean <- round(mean(rt))
   dat$respTimeSd <- round(sd(rt))
   # number of presentations and responses below 150 ms and above 600 ms
-  dat$npres <- sum(res$type == "N")
+  dat$npres <- nrow(alg$res)
   return(dat)
 }

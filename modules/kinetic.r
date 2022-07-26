@@ -6,26 +6,33 @@ kineticUI <- function(id) {
   targets <- list("Point" = 0, "Square" = 1)
   tagList(
     fluidRow(
-      column(3,
-        htmlOutput(ns("patient")),
-        htmlOutput(ns("initInfo"))
-      ),
-      column(3,
+      column(7,
         fluidRow(
-          column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
-        ),
-        fluidRow(
-          column(6, numericInput(ns("par1"), "PAR1", value = 1)),
-          column(6, numericInput(ns("par2"), "PAR2", value = 2))
-        ),
-        fluidRow(
-          column(6, numericInput(ns("par3"), "PAR3", value = 3))
+          column(6,
+            htmlOutput(ns("patient")),
+            htmlOutput(ns("initInfo"))
+          ),
+          column(6,
+            fluidRow(
+              column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("par1"), "PAR1", value = 1)),
+              column(6, numericInput(ns("par2"), "PAR2", value = 2))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("par3"), "PAR3", value = 3))
+            )
+          )
         )
       ),
-      column(6,
+      column(5,
         fluidRow(
-          column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE)),
-          column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 75%"))
+          column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
+        ),
+        br(),
+        fluidRow(
+          column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 70%"))
         )
       )
     ),
@@ -56,7 +63,7 @@ kineticUI <- function(id) {
 
 kinetic <- function(input, output, session) {
   ns <- session$ns
-  psel <- reactive(!is.null(input$priorTests_rows_selected))
+  tsel <- reactive(!is.null(input$priorTests_rows_selected))
   priorsTable <- NULL
   priorTests <- reactiveVal(NULL)
   msg <- reactiveVal("Press Start OPI")
@@ -93,13 +100,13 @@ kinetic <- function(input, output, session) {
   }) %>% bindEvent(newCircles(), ignoreInit = TRUE)
   # selected prior test
   observe({
-    if(psel()) {# check if a patient has been selected or deselected
+    if(tsel()) {# check if a patient has been selected or deselected
       locs(getPriorTestLocationsKinetic(priorsTable[input$priorTests_rows_selected,]))
       if(opiInitialized()) enableElements("kinetic")
     } else {
       locs(NULL)
       disableElements("kinetic")
-    }  }) %>% bindEvent(psel(), ignoreInit = TRUE)
+    }  }) %>% bindEvent(tsel(), ignoreInit = TRUE)
   ##############
   # main control
   ##############

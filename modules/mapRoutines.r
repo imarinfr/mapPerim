@@ -12,6 +12,12 @@ receiveMapLocs <- function(msg) {
                     size = msg[(2 * nlocs + 1):(3 * nlocs)],
                     th = msg[(3 * nlocs + 1):(4 * nlocs)]))
 }
+# get test locations
+receiveNewLocs <- function(msg) {
+  if(length(msg) < 1) return(NULL)
+  msg <- as.numeric(strsplit(msg, split = " ")[[1]])
+  return(msg)
+}
 # prepare test settings for scotoma mapping perimetry
 mapSetup <- function(appParams, pars, locs) {
   # make stimulus helper, locations waves, initial locations, and response window
@@ -43,7 +49,7 @@ initSettings <- function(appParams, pars, locs) {
   settings <- pars
   settings$machine <- appParams$machine
   settings$respWin <- appParams$respWin
-  settings$unfinished <- 1:nrow(locs)
+  settings$unfinished <- NULL
   return(settings)
 }
 # process mapping perimetry step
@@ -94,7 +100,7 @@ map.step <- function(state) {
   return(list(state = state, resp = resp))
 }
 map.stop <- function(state)
-  return(length(state$responses) == state$nreps)
+  return(any(state$responses) || length(state$responses) == state$nreps)
 map.final <- function(state)
   return(sum(state$responses) / length(state$responses))
 # send test results to client

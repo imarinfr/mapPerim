@@ -63,7 +63,7 @@ gridgen <- function(input, output, session) {
   }) %>% bindEvent(griddbChanged(), ignoreInit = TRUE)
   observe({
     if(locsChanged()) {
-      selectRows(gridTableProxy, selGridRow) 
+      selectRows(gridTableProxy, selGridRow)
     } else {
       if(gsel()) {
         updateTextInput(session, "code", value = names(grids)[input$griddb_rows_selected])

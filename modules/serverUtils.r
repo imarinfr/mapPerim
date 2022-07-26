@@ -22,6 +22,7 @@ parseMessage <- function(msg, appParams) {
      cmd != "opiCircleInit" &
      cmd != "opiCircleStepRun" &
      cmd != "opiMapInit" &
+     cmd != "opiMapOpenNewLocs" &
      cmd != "opiMapStepRun" &
      cmd != "opiDepthInit" &
      cmd != "opiDepthStepRun" &

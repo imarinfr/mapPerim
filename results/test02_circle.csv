@@ -1,3 +1,4 @@
-"id","eye","date","time","testType","machine","age","type","nreps","gh","dbOffset","presTime","respWin","guess","priorSd","tracking","prlx","prly","onhx","onhy","bscx","bscy","npres","respTimeMean","respTimeSd","duration","pause","comments"
-"test02","R","2022-05-28","19:03:25","circle","SimHenson","95","GOW","2","1.4","5","200","1500","25","6","On","0","0","0","0","12","-1","0",NA,NA,"02:12","00:00","comment"
-"test02","R","2022-05-28","21:41:21","circle","SimHenson","95","GOW","2","0.5","5","200","1500","25","6","On","0","0","0","0","12","-1","0","NaN",NA,"02:10","00:00",""
+"id","eye","date","time","testType","machine","age","type","circles","nreps","radius1","n1","size1","radius2","n2","size2","radius3","n3","size3","gh","dbOffset","presTime","respWin","guess","priorSd","tracking","prlx","prly","onhx","onhy","bscx","bscy","npres","respTimeMean","respTimeSd","duration","pause","comments"
+"test02","R","2022-05-28","19:03:25","circle","SimHenson","95","GOW","3","2","6","25","0.43","8","25","0.43","10","25","0.43","1.4","5","200","1500","25","6","On","0","0","0","0","12","-1","0","0","0","02:12","00:00","comment"
+"test02","R","2022-05-28","21:41:21","circle","SimHenson","95","GOW","3","2","6","25","0.43","8","25","0.43","10","25","0.43","0.5","5","200","1500","25","6","On","0","0","0","0","12","-1","0","0","0","02:10","00:00",""
+"test02","R","2022-06-30","10:57:13","circle","SimHenson","95","GOW","3","2","6","25","0.43","8","25","0.43","10","25","0.43","0","5","200","1500","25","6","On","0","0","0","0","12","-1","0","893","387","01:15","00:00",""

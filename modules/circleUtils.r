@@ -1,7 +1,7 @@
 enableCircleRunElements <- function()
-  enableElements(c("close", "height", "circle", "nreps", "ddb", "gh", "target", "tracking", "radius1", "radius2", "radius3", "n1", "n2", "n3", "size1", "size2", "size3"))
+  enableElements(c("close", "height", "circle", "circles", "nreps", "ddb", "gh", "target", "tracking", "radius1", "radius2", "radius3", "n1", "n2", "n3", "size1", "size2", "size3"))
 disableCircleRunElements <- function()
-  disableElements(c("close", "height", "circle", "nreps", "ddb", "gh", "target", "tracking", "radius1", "radius2", "radius3", "n1", "n2", "n3", "size1", "size2", "size3"))
+  disableElements(c("close", "height", "circle", "circles", "nreps", "ddb", "gh", "target", "tracking", "radius1", "radius2", "radius3", "n1", "n2", "n3", "size1", "size2", "size3"))
 # generate test locations for height estimate
 generateHeightTestLocations <- function(size, est, runParams) {
   eye <- runParams$eye
@@ -15,44 +15,37 @@ generateHeightTestLocations <- function(size, est, runParams) {
   return(locs)
 }
 # generate test locations for height estimate
-generateCircleTestLocations <- function(r1, r2, r3, n1, n2, n3, s1, s2, s3, runParams, age, ddb) {
+generateCircleTestLocations <- function(circles, r1, r2, r3, n1, n2, n3, s1, s2, s3, runParams, age, ddb) {
   eye <- runParams$eye
   bsx <- runParams$bs$x
   bsy <- runParams$bs$y
   # we generate locations on a polygon with separation approx sep between points
-  ang1 <- ang2 <- ang3 <- NULL
-  if(n1 > 0) ang1 <- seq(-pi, pi, length.out = n1 + 1)[1:n1]
-  if(n2 > 0) ang2 <- seq(-pi, pi, length.out = n2 + 1)[1:n2]
-  if(n3 > 0) ang3 <- seq(-pi, pi, length.out = n3 + 1)[1:n3]
-  r <- c(rep(r1, n1), rep(r2, n2), rep(r3, n3))
-  ang <- c(ang1, ang2, ang3)
-  locs <- data.frame(x = round(r * cos(ang) + bsx, 2),
-                     y = round(r * sin(ang) + bsy, 2),
-                     size = c(rep(s1, n1), rep(s2, n2), rep(s3, n3)))
+  r <- rep(r1, n1)
+  theta <- seq(-pi, pi, length.out = n1 + 1)[1:n1]
+  circle <- rep(1, n1)
+  size <- rep(s1, n1)
+  if(circles > 1) {
+    r <- c(r, rep(r2, n2))
+    theta <- c(theta, seq(-pi, pi, length.out = n2 + 1)[1:n2])
+    circle <- c(circle, rep(2, n2))
+    size <- c(size, rep(s2, n2))
+  }
+  if(circles > 2) {
+    r <- c(r, rep(r3, n3))
+    theta <- c(theta, seq(-pi, pi, length.out = n3 + 1)[1:n3])
+    circle <- c(circle, rep(3, n3))
+    size <- c(size, rep(s3, n3))
+  }
+  locs <- data.frame(x = round(r * cos(theta) + bsx, 2),
+                     y = round(r * sin(theta) + bsy, 2),
+                     circle = circle,
+                     size = size)
   locs$level <- NA
   locs$th <- round(getMeanNormalSensitivity(locs, age) + ddb, 1)
   locs$seen <- NA
   locs$done <- FALSE
   if(eye == "L") locs$x <- -locs$x
   return(locs)
-}
-# get mean normal sensitivity
-getMeanNormalSensitivity <- function(locs, age) {
-  coords <- locmaps$p24d2$coord
-  coords$s <- c(normvals$sunyiu_24d2$agem$model(age))
-  coords <- coords[!is.na(coords$s),]
-  th <- rep(NA, nrow(locs))
-  for(i in 1:nrow(locs)) {
-    dist <- sqrt((locs$x[i] - coords$x)^2 + (locs$y[i] - coords$y)^2)
-    idx <- order(dist)[1:4]
-    dist <- dist[idx]
-    s <- coords$s[idx]
-    if(any(dist == 0) || sum(dist <= 6) < 2)
-      th[i] <- s[which.min(dist)]
-    else
-      th[i] <- weighted.mean(s, 1 / dist)
-  }
-  return(th)
 }
 # send generated circle locations
 sendCircleLocs <- function(locs) {
@@ -201,27 +194,33 @@ renderCircleResult <- function(trialRes, res, npoints, runType) {
   txt <- paste(txt, "<strong>Stimulus y:</strong>", y, "<br/>")
   txt <- paste(txt, "<strong>Level:</strong>", level, "<br/><br/>")
   txt <- paste0(txt, seentxt, "<br/><br/>")
-  # Response Times
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
   # Progress
   txt <- paste(txt, "<strong>Seen:</strong>", nseen, "<br/>")
   txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
   if(!is.null(runType) && runType == "C") {
     txt <- paste(txt, "<strong>Finished:</strong>", nfinished, "of", npoints)
-    txt <- paste0(txt, " (", round(100 * nfinished / npoints), "%)<br/><br/>")
-  } else txt <- paste0(txt, "<br/><br/><br/>")
+    txt <- paste0(txt, " (", round(100 * nfinished / npoints), "%)<br/>")
+  } else txt <- paste0(txt, "<br/>")
+  # Response Times
+  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
+  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/>")
   # test time and pause time
   txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
   txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
-  txt <- paste0(txt, "<br/>")
   return(HTML(txt))
 }
 # prepare results to save
-prepareToSaveCircle <- function(patient, appParams, runParams, nreps, gh, ddb, tracking, tdate, ttime, comments, res) {
+prepareToSaveCircle <- function(patient, appParams, runParams, circles, nreps, gh, ddb, 
+                                radius1, n1, size1, radius2, n2, size2, radius3, n3, size3,
+                                tracking, tdate, ttime, comments, res) {
   dat <- data.frame(id = patient$id, eye = runParams$eye, date = tdate, time = ttime,
                     testType = "circle", machine = appParams$machine, age = patient$age,
-                    type = patient$type, nreps = nreps, gh = gh, dbOffset = ddb,
+                    type = patient$type, circles = circles, nreps = nreps, gh = gh, dbOffset = ddb,
+                    radius1 = radius1, n1 = n1, size1 = size1,
+                    radius2 = ifelse(circles > 1, radius2, NA), n2 = ifelse(circles > 1, n2, NA),
+                    size2 = ifelse(circles > 1, size2, NA),
+                    radius3 = ifelse(circles > 2, radius3, NA), n3 = ifelse(circles > 2, n3, NA),
+                    size3 = ifelse(circles > 2, size3, NA),
                     presTime = appParams$presTime, respWin = appParams$respWin,
                     guess = appParams$guess, priorSd = appParams$priorSd, tracking = tracking,
                     prlx = runParams$prl$x, prly = runParams$prl$y,

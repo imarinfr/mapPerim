@@ -9,7 +9,8 @@ circleUI <- function(id) {
       ),
       column(4,
         fluidRow(
-         column(7, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
+         column(7, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0)),
+         column(5, selectInput(ns("circles"), "Number", choices = c(1, 2, 3), selected = 3))
         ),
         fluidRow(
           column(5, numericInput(ns("nreps"), "Reps", value = 2)),
@@ -141,6 +142,15 @@ circle <- function(input, output, session) {
   ########
   # Events
   ########
+  # Change number of circles
+  observe({
+    if(input$circles == 1) disableElements(c("radius2", "n2", "size2", "radius3", "n3", "size3"))
+    if(input$circles == 2) {
+      enableElements(c("radius2", "n2", "size2"))
+      disableElements(c("radius3", "n3", "size3"))
+    }
+    if(input$circles == 3) enableElements(c("radius2", "n2", "size2", "radius3", "n3", "size3"))
+  }) %>% bindEvent(input$circles, ignoreInit = TRUE)
   # initialize OPI
   observe({
     # Initialize OPI server
@@ -251,7 +261,8 @@ circle <- function(input, output, session) {
   observe({
     statement <- paste("opiCircleInit", runParams()$eye, input$nreps)
     ShinySender$push(title = "opiStatement", message = statement)
-    locs(generateCircleTestLocations(input$radius1, input$radius2, input$radius3,
+    locs(generateCircleTestLocations(input$circles,
+                                     input$radius1, input$radius2, input$radius3,
                                      input$n1, input$n2, input$n3,
                                      input$size1, input$size2, input$size3,
                                      runParams(), patient()$age, input$gh - input$ddb))
@@ -399,13 +410,17 @@ circle <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$nreps, input$gh,
-                               input$ddb, input$tracking, tdate, ttime, input$comments, res)
+    dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$circles,
+                               input$nreps, input$gh, input$ddb,
+                               input$radius1, input$n1, input$size1,
+                               input$radius2, input$n2, input$size2,
+                               input$radius3, input$n3, input$size3,
+                               input$tracking, tdate, ttime, input$comments, res)
     # if file exist, append result
     if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(locs()[,c("x", "y", "circle", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
     write.csv(dat, file = fname, row.names = FALSE)
     savePDFCircle(fnamePdf, tail(dat, 1), locs(), res)
   }
