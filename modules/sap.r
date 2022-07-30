@@ -72,8 +72,8 @@ sap <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(sapPlot(resTrial(), locs(), runParams(), foveadb()))
-  output$textres <- renderUI(renderResult(resTrial(), res, nrow(locs())))
+  output$plotres <- renderPlot(plotSap(resTrial(), locs(), runParams(), foveadb()))
+  output$textres <- renderUI(renderResultsSap(resTrial(), res, nrow(locs())))
   ##############
   # main control
   ##############
@@ -316,8 +316,8 @@ sap <- function(input, output, session) {
   checkTrialType <- function() {
     if(runType == "F") return("F") # fovea trial step
     if(sum(res$type == "N") == 0) return("N") # first step is a normal trial
-    fp <- lastTrialType != "FP" && sum(res$type == "N") %% appParams$fprate == 0
-    fn <- lastTrialType != "FN" && sum(res$type == "N") %% appParams$fnrate == 0
+    fp <- substr(lastTrialType, 1, 1) != "F" && sum(res$type == "N") %% appParams$fprate == 0
+    fn <- substr(lastTrialType, 1, 1) != "F" && sum(res$type == "N") %% appParams$fnrate == 0
     if(!fp && !fn) return("N") # if not, then normal step
     # FP has priority over FN
     if(fp) return("FP")
@@ -370,7 +370,7 @@ sap <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 12)
-          resReceived <- parseResults(received, trialType, tt, tp)
+          resReceived <- parseResultsSap(received, trialType, tt, tp)
       else msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived)) {
         res <<- rbind(res, resReceived)

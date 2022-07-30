@@ -15,8 +15,12 @@ depthUI <- function(id) {
               column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
             ),
             fluidRow(
-              column(6, numericInput(ns("res"), "Res (\u00B0)", value = 1)),
-              column(6, numericInput(ns("par2"), "PAR2", value = 2))
+              column(6, numericInput(ns("score"), "Score", value = 2)),
+              column(6, numericInput(ns("size"), "Size", value = 0.43))
+            ),
+            fluidRow(
+              column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = 2)),
+              column(6, numericInput(ns("extent"), "Extent (\u00B0)", value = 4))
             ),
             fluidRow(
               column(12, selectInput(ns("algorithm"), "Algorithm", choices = algorithms, selected = "ZEST"))
@@ -27,13 +31,21 @@ depthUI <- function(id) {
       column(5,
         fluidRow(
           column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE)),
-          column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "circle", inline = TRUE))
+          column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "map", inline = TRUE))
         ),
         br(),
         fluidRow(
           column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 70%"))
         )
       )
+    ),
+    fluidRow(
+      column(2, numericInput(ns("rmin"), "R min", value = 6)),
+      column(2, numericInput(ns("rmax"), "R max", value = 30)),
+      column(2, numericInput(ns("xmin"), "X min", value = -30)),
+      column(2, numericInput(ns("xmax"), "X max", value = 30)),
+      column(2, numericInput(ns("ymin"), "Y min", value = -30)),
+      column(2, numericInput(ns("ymax"), "Y max", value = 30))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
@@ -45,7 +57,7 @@ depthUI <- function(id) {
         }
       ),
       column(4, align = "center",
-        actionButton(ns("depth"), label = "Depth Perimetry", width = "70%", disabled = TRUE)
+        actionButton(ns("depth"), label = "Start Test", width = "70%", disabled = TRUE)
       ),
       column(2, actionButton(ns("close"), label = "Close OPI", width = "100%",  disabled = TRUE)),
       column(4, align = "center",
@@ -63,8 +75,10 @@ depthUI <- function(id) {
 depth <- function(input, output, session) {
   ns <- session$ns
   tsel <- reactive(!is.null(input$priorTests_rows_selected))
+  row <- NULL
   priorsTable <- NULL
   priorTests <- reactiveVal(NULL)
+  priorTestsProxy  <- dataTableProxy("priorTests")
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
   running <- FALSE
@@ -83,42 +97,76 @@ depth <- function(input, output, session) {
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$priorTests <- renderDataTable(priorTests())
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(depthPlot(locs(), runParams()))
-  output$textres <- renderUI(renderDepthResult(resTrial(), res, nrow(locs())))
+  output$plotres <- renderPlot(plotDepth(locs(), runParams(), input$rmin, input$rmax,
+                                         input$xmin, input$xmax, input$ymin, input$ymax))
+  output$textres <- renderUI(renderResultsDepth(resTrial(), res, nrow(locs())))
   #########################
   # select prior tests data
   #########################
   # fill priorTests table
   observe({
     if(is.null(input$prior))
-      priorsTable <<- fillPriorTestTableDepth(patient(), "circle")
+      priorsTable <<- fillPriorTestTable(patient(), "circle")
     else
-      priorsTable <<- fillPriorTestTableDepth(patient(), input$prior)
-    priorTests(formatPriorTestTableDepth(priorsTable))
+      priorsTable <<- fillPriorTestTable(patient(), input$prior)
+    priorTests(formatPriorTestTable(priorsTable))
   }) %>% bindEvent(patient(), ignoreInit = TRUE)
   observe({
-    priorsTable <<- fillPriorTestTableDepth(patient(), input$prior)
-    priorTests(formatPriorTestTableDepth(priorsTable))
+    priorsTable <<- fillPriorTestTable(patient(), input$prior)
+    priorTests(formatPriorTestTable(priorsTable))
   }) %>% bindEvent(input$prior, ignoreInit = TRUE)
   observe({
-    req(newCircles())
+    req(newMaps())
     if(is.null(input$prior))
-      priorsTable <<- fillPriorTestTableDepth(patient(), "circle")
+      priorsTable <<- fillPriorTestTable(patient(), "circle")
     else
-      priorsTable <<- fillPriorTestTableDepth(patient(), input$prior)
-    priorTests(formatPriorTestTableDepth(priorsTable))
-    newCircles(FALSE)
-  }) %>% bindEvent(newCircles(), ignoreInit = TRUE)
+      priorsTable <<- fillPriorTestTable(patient(), input$prior)
+    priorTests(formatPriorTestTable(priorsTable))
+    newMaps(FALSE)
+  }) %>% bindEvent(newMaps(), ignoreInit = TRUE)
   # selected prior test
-  observe({
-    if(tsel()) {# check if a patient has been selected or deselected
-      locs(getPriorTestLocationsDepth(priorsTable[input$priorTests_rows_selected,], input$prior))
-      if(opiInitialized()) enableElements("depth")
-    } else {
-      locs(NULL)
-      disableElements("depth")
-    }
+  observe({ # check if a patient has been selected or deselected
+    if(!running) {
+      if(tsel()) {
+        row <<- input$priorTests_rows_selected
+        fillPars()
+      } else {
+        locs(NULL)
+        disableElements("depth")
+      }
+    } else selectRows(priorTestsProxy, row)
   }) %>% bindEvent(tsel(), ignoreInit = TRUE)
+  # change resolution, boundary parameters, etc
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$score, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$size, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$resolution, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$extent, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$rmax, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$xmin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$xmax, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$ymin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   ##############
   # main control
   ##############
@@ -245,7 +293,7 @@ depth <- function(input, output, session) {
   observe({
     statement <- paste("opiDepthInit", runParams()$eye, input$algorithm)
     ShinySender$push(title = "opiStatement", message = statement)
-    sendDepthLocs(locs())
+    sendLocsDepth(locs())
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
@@ -290,7 +338,7 @@ depth <- function(input, output, session) {
     disableElements(c("pause", "stop"))
     # signal to the patient that the test has finished by changing the fixation target
     signalEndOfTest(appParams$machine)
-    msgtxt <- setBackground(appParams$machine, input$xfix, 0, input$target, input$tracking)
+    msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
   }) %>% bindEvent(finished(), ignoreInit = TRUE)
   # save results
   observe({
@@ -305,8 +353,8 @@ depth <- function(input, output, session) {
   # return the type of trial
   checkTrialType <- function() {
     if(sum(res$type == "N") == 0) return("N") # first step is a normal trial
-    fp <- lastTrialType != "FP" && sum(res$type == "N") %% appParams$fprate == 0
-    fn <- lastTrialType != "FN" && sum(res$type == "N") %% appParams$fnrate == 0
+    fp <- substr(lastTrialType, 1, 1) != "F" && sum(res$type == "N") %% appParams$fprate == 0
+    fn <- substr(lastTrialType, 1, 1) != "F" && sum(res$type == "N") %% appParams$fnrate == 0
     if(!fp && !fn) return("N") # if not, then normal step
     # FP has priority over FN
     if(fp) return("FP")
@@ -318,12 +366,12 @@ depth <- function(input, output, session) {
       ShinySender$push(title = "opiStatement", message = "opiDepthStepRun")
     }
     if(trialType == "FP") {
-      pars <- falsePositiveParsDepth(locs(), runParams()$eye)
+      pars <- falsePositivePars(locs(), runParams()$eye)
       statement <- paste("opiDepthCatchTrial", pars$x, pars$y, pars$size, pars$db)
       ShinySender$push(title = "opiStatement", message = statement)
     }
     if(trialType == "FN") {
-      pars <- falseNegativeParsDepth(locs(), res, runParams()$eye)
+      pars <- falseNegativePars(locs(), res, runParams()$eye)
       if(!is.null(pars)) {
         statement <- paste("opiDepthCatchTrial", pars$x, pars$y, pars$size, pars$db)
         ShinySender$push(title = "opiStatement", message = statement)
@@ -351,11 +399,11 @@ depth <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 11)
-        resReceived <- parseDepthResults(received, trialType, tt, tp)
+        resReceived <- parseResultsDepth(received, trialType, tt, tp)
       else msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived)) {
         res <<- rbind(res, resReceived)
-        updateLocations(resReceived)
+        if(trialType == "N") updateLocations(resReceived)
       }
     } else if(msgtxt$title != "FN") msg(errortxt(msgtxt$message))
     return(resReceived)
@@ -363,6 +411,17 @@ depth <- function(input, output, session) {
   ##########
   # Routines
   ##########
+  fillPars <- function() { # TODO
+    showModal(modalDialog(title = "Depth perimetry initialization", "Selecting initial test locations", footer = NULL))
+    locs(initAlgorithmDepth(priorsTable[row,], input$prior,
+                            input$resolution, input$extent, input$score, input$size,
+                            input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    removeModal()
+    if(is.null(locs)) {
+      disableElements("depth")
+      errorMessage("No test regions found")
+    } else if(opiInitialized()) enableElements("depth")
+  }
   initRunVariables <- function() {
     resTrial(NA) # to force refresh
     resTrial(NULL)
@@ -395,13 +454,13 @@ depth <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveDepth(patient(), appParams, input$algorithm, input$grid, runParams(),
+    dat <- prepareToSaveDepth(priorsTable[row,], appParams, input$algorithm, input$grid, runParams(),
                             input$tracking, tdate, ttime, input$comments, res)
     # if file exist, append result
     if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "size", "th")], file = fnamelocs, row.names = FALSE)
+    write.csv(locs()[,c("x", "y", "size", "guess", "th")], file = fnamelocs, row.names = FALSE)
     write.csv(dat, file = fname, row.names = FALSE)
     #savePDFDepth(fnamePdf, tail(dat, 1), locs(), res)
   }

@@ -5,11 +5,11 @@ disableCircleRunElements <- function()
 # generate test locations for height estimate
 generateHeightTestLocations <- function(size, est, runParams) {
   eye <- runParams$eye
-  bsx <- runParams$bs$x
-  bsy <- runParams$bs$y
+  bscx <- runParams$bs$x
+  bscy <- runParams$bs$y
   r <- 6
   ang <- pi / 180 * c(0, 180, 90, 270, 45, 135, 225, 315)
-  locs <- data.frame(x = round(r * cos(ang) + bsx, 2), y = round(r * sin(ang) + bsy, 2),
+  locs <- data.frame(x = round(r * cos(ang) + bscx, 2), y = round(r * sin(ang) + bscy, 2),
                      size = size, level = NA, th = round(est, 1), seen = NA, done = FALSE)
   if(eye == "L") locs$x <- -locs$x
   return(locs)
@@ -17,8 +17,8 @@ generateHeightTestLocations <- function(size, est, runParams) {
 # generate test locations for height estimate
 generateCircleTestLocations <- function(circles, r1, r2, r3, n1, n2, n3, s1, s2, s3, runParams, age, ddb) {
   eye <- runParams$eye
-  bsx <- runParams$bs$x
-  bsy <- runParams$bs$y
+  bscx <- runParams$bs$x
+  bscy <- runParams$bs$y
   # we generate locations on a polygon with separation approx sep between points
   r <- rep(r1, n1)
   theta <- seq(-pi, pi, length.out = n1 + 1)[1:n1]
@@ -36,8 +36,8 @@ generateCircleTestLocations <- function(circles, r1, r2, r3, n1, n2, n3, s1, s2,
     circle <- c(circle, rep(3, n3))
     size <- c(size, rep(s3, n3))
   }
-  locs <- data.frame(x = round(r * cos(theta) + bsx, 2),
-                     y = round(r * sin(theta) + bsy, 2),
+  locs <- data.frame(x = round(r * cos(theta) + bscx, 2),
+                     y = round(r * sin(theta) + bscy, 2),
                      circle = circle,
                      size = size)
   locs$level <- NA
@@ -48,12 +48,12 @@ generateCircleTestLocations <- function(circles, r1, r2, r3, n1, n2, n3, s1, s2,
   return(locs)
 }
 # send generated circle locations
-sendCircleLocs <- function(locs) {
+sendLocsCircle <- function(locs) {
   msg <- paste(c(nrow(locs), locs$x, locs$y, locs$size, locs$th), collapse = " ")
   ShinySender$push(title = "locs", message = msg)
 }
 # parse results
-parseCircleResults <- function(runType, received, tt, tp) {
+parseResultsCircle <- function(runType, received, tt, tp) {
   x <- as.numeric(received[1])
   y <- as.numeric(received[2])
   seen <- as.logical(received[3])
@@ -70,21 +70,20 @@ parseCircleResults <- function(runType, received, tt, tp) {
                     pupild = pupild, tt = tt, tp = tp, onset = onset))
 }
 # generate the plot with results
-circleResPlot <- function(locs, runParams, runType, nreps) {
+plotHeightCircle <- function(locs, runParams, runType, nreps) {
   ellipseColor <- "gray92"
   eye <- runParams$eye
-  if(eye == "R") bsx <- runParams$bs$x
-  else bsx <- -runParams$bs$x
-  bsy <- runParams$bs$y
-  templatePlotCircle(eye)
-  draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
+  if(eye == "R") bscx <- runParams$bs$x
+  else bscx <- -runParams$bs$x
+  bscy <- runParams$bs$y
+  templatePlotCircle(eye, bscx, bscy)
   if(!is.null(locs)) {
-    if(runType == "H") heightPlot(locs, eye)
-    if(runType == "C") circlePlot(locs, eye, nreps)
+    if(runType == "H") plotHeight(locs, eye)
+    if(runType == "C") plotCircle(locs, eye, nreps)
   }
 }
 # plot results from circle perimetry
-heightPlot <- function(locs, eye) {
+plotHeight <- function(locs, eye) {
   cexSmall <- 0.5
   cols <- rep("gray25", nrow(locs))
   cols[!locs$seen] <- "red"
@@ -94,7 +93,7 @@ heightPlot <- function(locs, eye) {
   if(any(!isna)) text(locs$x[!isna], locs$y[!isna], locs$level[!isna], col = cols, font = 2)
 }
 # plot results from circle perimetry
-circlePlot <- function(locs, eye, nreps) {
+plotCircle <- function(locs, eye, nreps) {
   cexSmall <- 0.5
   cexMedium <- 0.75
   cexBig <- 1.25
@@ -115,41 +114,8 @@ circlePlot <- function(locs, eye, nreps) {
     }
   }
 }
-# template of the plot to show
-templatePlotCircle <- function(eye, xlim = c(-5, 30), ylim = c(-20, 15),
-                               expf = 1.05, lty = 1, lwd = 1,
-                               bg = "white", ps = 9, linCol = "lightgray",
-                               new = FALSE) {
-  rad <- 1.5
-  par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "L") xlim <- xlim[2:1]
-  r <- 30
-  plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
-       axes = FALSE, ann = FALSE, bty = "n")
-  lines(c(xlim[1], -rad), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(rad, xlim[2]), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(ylim[1], -rad), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(rad, ylim[2]), col = linCol, lty = lty, lwd = lwd)
-  text(expf * xlim[1], 0, xlim[1], adj = c(1, 0.5), col = linCol)
-  text(expf * xlim[2], 0, xlim[2], adj = c(0, 0.5), col = linCol)
-  text(0, expf * ylim[1], ylim[1], adj = c(0.5, 1), col = linCol)
-  text(0, expf * ylim[2], ylim[2], adj = c(0.5, 0), col = linCol)
-  draw.circle(0, 0, rad, border = linCol, lwd = lwd)
-  l <- 10
-  ang <- seq(0, 2 * pi, length.out = 100)
-  while(l <= r) {
-    x <- sapply(ang, function(a) l * cos(a))
-    y <- sapply(ang, function(a) l * sin(a))
-    y[x < xlim[1] | x > xlim[2]] <- NA
-    x[x < xlim[1] | x > xlim[2]] <- NA
-    x[y < ylim[1] | y > ylim[2]] <- NA
-    y[y < ylim[1] | y > ylim[2]] <- NA
-    lines(x, y, col = linCol, lty = lty, lwd = lwd)
-    l <- l + 10
-  }
-}
 # render results
-renderCircleResult <- function(trialRes, res, npoints, runType) {
+renderResultsCircle <- function(trialRes, res, npoints, runType) {
   if(is.null(trialRes)) {
     seentxt <- level <- x <- y <- time <- ""
   } else {

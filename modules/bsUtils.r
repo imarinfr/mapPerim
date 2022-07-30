@@ -3,7 +3,7 @@ enableBsRunElements <- function()
 disableBsRunElements <- function()
   disableElements(c("close", "search", "test", "db", "target", "tracking", "xstep1", "ystep1", "ystep2", "xbig", "xsmall", "ybig", "ysmall", "save"))
 # parse results
-parseBsResults <- function(received, tt, tp) {
+parseResultsBs <- function(received, tt, tp) {
   x <- as.numeric(received[1])
   y <- as.numeric(received[2])
   seen <- as.logical(received[3])
@@ -18,13 +18,13 @@ parseBsResults <- function(received, tt, tp) {
                     pupild = pupild, tt = tt, tp = tp, onset = onset))
 }
 # generate plot
-bsPlot <- function(res, runParams, xstep1, ystep1) {
+plotBs <- function(res, runParams, xstep1, ystep1) {
   ptcex <- 1
   eye <- runParams$eye
   if(eye == "R") bsx <- runParams$bs$x
   else bsx <- -runParams$bs$x
   bsy <- runParams$bs$y
-  templateBsPlot(eye)
+  templatePlotBs(eye)
   points(bsx, bsy, pch = 21, cex = 3 * ptcex, col = "gray75", bg = "gray75")
   if(!is.null(res)) {
     # show current result
@@ -33,42 +33,8 @@ bsPlot <- function(res, runParams, xstep1, ystep1) {
     points(res$x[!res$seen], res$y[!res$seen], pch = 21, cex = ptcex, col = "black", bg = "black")
   } else points(ifelse(eye == "R", xstep1, -xstep1), ystep1, pch = 4, cex = ptcex, col = "gray25")
 }
-# template of the plot to show
-templateBsPlot <- function(eye, expf = 1.05, lty = 1, lwd = 1,
-                         bg = "white", ps = 9, linCol = "lightgray",
-                         new = FALSE) {
-  rad <- 1.5
-  par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "R") xlim <- c(-5, 30)
-  else xlim <- c(-30, 5)
-  ylim <- c(-20, 15)
-  r <- 30
-  plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
-       axes = FALSE, ann = FALSE, bty = "n")
-  lines(c(xlim[1], -rad), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(rad, xlim[2]), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(ylim[1], -rad), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(rad, ylim[2]), col = linCol, lty = lty, lwd = lwd)
-  text(expf * xlim[1], 0, xlim[1], adj = c(1, 0.5), col = linCol)
-  text(expf * xlim[2], 0, xlim[2], adj = c(0, 0.5), col = linCol)
-  text(0, expf * ylim[1], ylim[1], adj = c(0.5, 1), col = linCol)
-  text(0, expf * ylim[2], ylim[2], adj = c(0.5, 0), col = linCol)
-  draw.circle(0, 0, rad, border = linCol, lwd = lwd)
-  l <- 10
-  ang <- seq(0, 2 * pi, length.out = 100)
-  while(l <= r) {
-    x <- sapply(ang, function(a) l * cos(a))
-    y <- sapply(ang, function(a) l * sin(a))
-    y[x < xlim[1] | x > xlim[2]] <- NA
-    x[x < xlim[1] | x > xlim[2]] <- NA
-    x[y < ylim[1] | y > ylim[2]] <- NA
-    y[y < ylim[1] | y > ylim[2]] <- NA
-    lines(x, y, col = linCol, lty = lty, lwd = lwd)
-    l <- l + 10
-  }
-}
 # render results
-renderBsResult <- function(trialRes, res) {
+renderResultsBs <- function(trialRes, res) {
   if(is.null(trialRes)) {
     seentxt <- x <- y <- time <- ""
   } else {

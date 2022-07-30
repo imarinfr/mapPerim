@@ -1,8 +1,9 @@
 library(spatstat.geom)
+library(plotrix)
 source("modules/spatUtils.r")
 rmin <- 6
 rmax <- 30
-r <- 10
+offset <- 0.5
 resolution <- 2
 
 # get locations from prior test
@@ -15,12 +16,12 @@ getPriorTestLocations <- function(subj, prior) {
 
 subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/test02_circle.csv")[3,]
 locs <- getPriorTestLocations(subj, "circle")
+r <- max(sqrt((locs$x - subj$bscx)^2 + (locs$y - subj$bscy)^2)) + offset
 points <- ppp(locs$x - subj$bscx, locs$y - subj$bscy,
-              setminus.owin(owin(poly = circularHull(r + resolution)),
-                            owin(poly = innerHull())))
+              setminus.owin(owin(poly = circularHull(r)), owin(poly = innerHull())))
 tess <- dirichlet(points)
 tiles <- tess$tiles
-locs <-scotomata(locs, tiles)
+locs <- scotomata(locs, subj$bscx, subj$bscy, tiles)
 
 if(max(locs$scotoma) > 0) {
   paths <- lapply(1:max(locs$scotoma), function(scotoma) return(scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, resolution)))
@@ -47,3 +48,4 @@ if(max(locs$scotoma) > 0) {
     lines(path$max(rpath), col = "black", lwd = 1)
   }
 }
+draw.circle(0, 0, 6, border = "green", lwd = 5)

@@ -27,11 +27,14 @@ yaxis <- data.frame(x = rep(0, 100), y = seq(-30, 30, length.out = 100))
 plot(0, 0, typ = "n", xlim = c(-30, 30), ylim = c(-30, 30), asp = 1)
 lines(xaxis, col = "gray")
 lines(yaxis, col = "gray")
+for(r in rcircles) {
+  rphi <- data.frame(r = rep(r, length(phi)), phi = phi)
+  lines(cart(rphi), col = "gray")
+}
 lines(cart(jpolar(xaxis)), col = "purple")
 lines(cart(jpolar(yaxis)), col = "purple")
 for(r in rcircles) {
   rphi <- data.frame(r = rep(r, length(phi)), phi = phi)
-  lines(cart(rphi), col = "gray")
   lines(cart(jpolar(cart(rphi))), col = "purple", pch = ".")
 }
 
@@ -42,5 +45,9 @@ for(phi0 in phi0s) {
   rphif <- data.frame(r = rfits, phi = phi0 + sl * rfits)
   rphif$phi[rphif$phi > 180] <- rphif$phi[rphif$phi > 180] - 360
   lines(cart(rphif), col = "gray", lwd = 3)
+}
+for(phi0 in phi0s) {
+  rphif <- data.frame(r = rfits, phi = phi0 + sl * rfits)
+  rphif$phi[rphif$phi > 180] <- rphif$phi[rphif$phi > 180] - 360
   lines(modcartinv(cart(rphif)), col = "purple", lwd = 2)
 }

@@ -1,80 +1,33 @@
 enableDepthRunElements <- function()
-  enableElements(c("close", "prior", "depth", "target", "tracking", "algorithm", "res", "par2"))
+  enableElements(c("close", "prior", "depth", "target", "tracking", "score", "size", "resolution", "extent", "algorithm", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 disableDepthRunElements <- function()
-  disableElements(c("close", "prior", "depth", "target", "tracking", "algorithm", "res", "par2"))
-# fill table with circle tests for the patient
-fillPriorTestTableDepth <- function(patient, prior) {
-  if(is.null(patient) || is.na(patient$id)) return(NULL)
-  fname <- paste0("results/", patient$id, "_", prior, ".csv")
-  if(file.exists(fname)) {
-    priorTable <- read.csv(fname, stringsAsFactors = FALSE)
-    priorTable <- priorTable[order(priorTable$time, decreasing = TRUE),]
-    priorTable <- priorTable[order(priorTable$date, decreasing = TRUE),]
-    return(priorTable)
-  } else return(NULL)
-}
-# format prior tests table for output
-formatPriorTestTableDepth <- function(priorTable) {
-  if(!is.null(priorTable))
-    table <- priorTable[,c(2, 3, 4, 6)]
-  else table <- data.frame(eye = character(0), date = character(0),
-                           time = character(0), machine = character(0))
-  names(table) <- c("Eye", "Date", "Time", "Machine")
-  table <- datatable(table, selection = "single", rownames = FALSE,
-                     options = list(pageLength = 5, lengthChange = FALSE))
-  table <- formatStyle(table, columns = 0, target = "row", lineHeight = "75%")
-  return(table)
-}
+  disableElements(c("close", "prior", "depth", "target", "tracking", "score", "size", "resolution", "extent", "algorithm", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 # get locations from prior test
-getPriorTestLocationsDepth <- function(priorTest, prior) {
-  fname <- paste0("results/logs/", paste(priorTest$id, prior, "locs",
-                                         gsub("-", "", priorTest$date),
-                                         gsub(":", "", priorTest$time), sep = "_"), ".csv")
-  locs <- read.csv(fname, stringsAsFactors = FALSE)
-  locs <- locs[locs$level < 1,]
-  locs$th <- NA
+initAlgorithmDepth <- function(subj, prior, resolution, extent, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
+  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
+  if(length(priorPaths$paths) == 0) return(NULL)
+  locs <- buildSpace(subj$bscx, subj$bscy, rmin, rmax, xmin, xmax, ymin, ymax, resolution)
+  if(is.null(locs)) return(NULL)
+  tiles <- lapply(1:nrow(locs), function(i)
+    owin(xrange = locs$x[i] + resolution / 2 * c(-1, 1), yrange = locs$y[i] + resolution / 2 * c(-1, 1)))
+  locs$region <- locsRegions(locs, priorPaths$paths, subj$bscx, subj$bscy, resolution, extent, priorPaths$r)
+  if(sum(locs$region) == 0) return(NULL)
+  locs <- locs[locs$region > 0, c("x", "y")]
+  locs$size <- size
   locs$level <- NA
+  locs$guess <- round(getMeanNormalSensitivity(locs, subj$age) + subj$gh, 1)
+  locs$th <- locs$guess
   locs$seen <- NA
-  locs$done <- NA
+  locs$done <- FALSE
   return(locs)
 }
-# send generated circle locations
-sendDepthLocs <- function(locs) {
-  locs$th <- appParams$guess
+# send locations to server
+sendLocsDepth <- function(locs) {
   msg <- paste(c(nrow(locs), locs$x, locs$y, locs$size, locs$th), collapse = " ")
   ShinySender$push(title = "locs", message = msg)
 }
-# prepare a false positive trial
-falsePositiveParsDepth <- function(locs, eye) {
-  db <- 50
-  # generate an invisible stimulus
-  loc <- sample(1:nrow(locs), 1)
-  x <- ifelse(eye == "L", -locs$x[loc], locs$x[loc])
-  y <- locs$y[loc]
-  size <- locs$size[loc]
-  return(data.frame(loc = loc, x = x, y = y, size = size, db = db))
-}
-# prepare a false negative trial
-falseNegativeParsDepth <- function(locs, res, eye) {
-  # keep only the dimmest stimulus and select one at random
-  res <- res[res$type == "N" & res$seen & res$level >= 20, c("x", "y", "level")]
-  if(nrow(res) == 0) return(NULL)
-  ur <- unique(res[,c("x", "y")])
-  for(i in 1:nrow(ur))
-    res$db[i] <- min(res$level[which(res$x == ur$x[i] & res$y == ur$y[i])])
-  res <- unique(res[,c("x", "y", "db")])
-  idx <- sample(1:nrow(res), 1)
-  db <- ifelse(res$db[idx] < 5, 0, res$db[idx] - 5) # TODO criterion. So far, I subtract 5 db
-  x <- res$x[idx]
-  y <- res$y[idx]
-  if(eye == "L") locs$x <- -locs$x
-  loc <- which(locs$x == x & locs$y == y)
-  size <- locs$size[loc]
-  # generate a very visible stimulus
-  return(data.frame(loc = loc, x = x, y = y, size = size, db = db))
-}
 # parse results of scotoma depth perimetry
-parseDepthResults <- function(received, type, tt, tp) {
+parseResultsDepth <- function(received, type, tt, tp) {
   x <- as.numeric(received[1])
   y <- as.numeric(received[2])
   level <- as.numeric(received[3])
@@ -94,59 +47,31 @@ parseDepthResults <- function(received, type, tt, tp) {
                     pupild = pupild, th = th, tt = tt, tp = tp, onset = onset))
 }
 # show results of scotoma depth perimetry
-depthPlot <- function(locs, runParams) {
-  ellipseColor <- "gray92"
-  sc <- 0.5
-  cexSmall <- sc * 0.5
+plotDepth <- function(locs, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
+  cexSmall <- 0.25
   cexBig <- 0.75
+  colScheme <- c(brewer.pal(brewer.pal.info$maxcolors[row.names(brewer.pal.info) == "RdYlBu"], "RdYlBu")[10:1])
   eye <- runParams$eye
-  if(eye == "R") bsx <- runParams$bs$x
-  else bsx <- -runParams$bs$x
-  bsy <- runParams$bs$y
-  templatePlotDepth(eye)
-  draw.ellipse(bsx, bsy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
+  if(eye == "R") bscx <- runParams$bs$x
+  else bscx <- -runParams$bs$x
+  bscy <- runParams$bs$y
+  templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(locs)) {
     if(eye == "L") locs$x <- -locs$x
-    isna <- is.na(locs$th)
-    if(any(isna))  points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray")
-    if(any(!isna)) text(locs$x[!isna], locs$y[!isna], round(locs$th[!isna]), cex = cexBig, col = "black", font = 2)
-  }
-}
-# template of the plot
-templatePlotDepth <- function(eye, xlim = c(-30, 30), ylim = c(-30, 30),
-                            expf = 1.05, lty = 1, lwd = 1,
-                            bg = "white", ps = 9, linCol = "lightgray",
-                            new = FALSE) {
-  rad <- 1.5
-  par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "L") xlim <- xlim[2:1]
-  r <- 30
-  plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
-       axes = FALSE, ann = FALSE, bty = "n")
-  lines(c(xlim[1], -rad), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(rad, xlim[2]), c(0, 0), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(ylim[1], -rad), col = linCol, lty = lty, lwd = lwd)
-  lines(c(0, 0), c(rad, ylim[2]), col = linCol, lty = lty, lwd = lwd)
-  text(expf * xlim[1], 0, xlim[1], adj = c(1, 0.5), col = linCol)
-  text(expf * xlim[2], 0, xlim[2], adj = c(0, 0.5), col = linCol)
-  text(0, expf * ylim[1], ylim[1], adj = c(0.5, 1), col = linCol)
-  text(0, expf * ylim[2], ylim[2], adj = c(0.5, 0), col = linCol)
-  draw.circle(0, 0, rad, border = linCol, lwd = lwd)
-  l <- 10
-  ang <- seq(0, 2 * pi, length.out = 100)
-  while(l <= r) {
-    x <- sapply(ang, function(a) l * cos(a))
-    y <- sapply(ang, function(a) l * sin(a))
-    y[x < xlim[1] | x > xlim[2]] <- NA
-    x[x < xlim[1] | x > xlim[2]] <- NA
-    x[y < ylim[1] | y > ylim[2]] <- NA
-    y[y < ylim[1] | y > ylim[2]] <- NA
-    lines(x, y, col = linCol, lty = lty, lwd = lwd)
-    l <- l + 10
+    isna <- is.na(locs$seen)
+    if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
+    if(any(!isna)) {
+      locs <- locs[!isna,]
+      vals <- round(locs$guess - locs$th) + 1
+      vals[vals < 1] <- 1
+      vals[vals > 10] <- 10
+      cols <- colScheme[vals]
+      points(locs$x, locs$y, pch = 21, cex = cexBig, bg = cols, col = "#000000")
+    }
   }
 }
 # render results of scotoma depth perimetry
-renderDepthResult <- function(trialRes, res, npoints) {
+renderResultsDepth <- function(trialRes, res, npoints) {
   if(is.null(npoints)) npoints <- 0
   if(is.null(trialRes)) {
     seentxt <- level <- x <- y <- time <- ""
@@ -219,11 +144,11 @@ renderDepthResult <- function(trialRes, res, npoints) {
   return(HTML(txt))
 }
 # prepare results to save
-prepareToSaveDepth <- function(patient, appParams, algorithm, grid, runParams, tracking,
+prepareToSaveDepth <- function(subj, appParams, algorithm, grid, runParams, tracking,
                              tdate, ttime, comments, res) {
-  dat <- data.frame(id = patient$id, eye = runParams$eye, date = tdate, time = ttime,
-                    testType = "depth", machine = appParams$machine, age = patient$age,
-                    type = patient$type, algorithm = algorithm, size = appParams$size,
+  dat <- data.frame(id = subj$id, eye = runParams$eye, date = tdate, time = ttime,
+                    testType = "depth", machine = appParams$machine, age = subj$age,
+                    type = subj$type, algorithm = algorithm, size = appParams$size,
                     presTime = appParams$presTime, respWin = appParams$respWin,
                     minStim = appParams$minStim, maxStim = appParams$maxStim,
                     stopType = ifelse(algorithm == "ZEST", appParams$stopType, ""),
@@ -231,11 +156,10 @@ prepareToSaveDepth <- function(patient, appParams, algorithm, grid, runParams, t
                     maxSeen = ifelse(algorithm == "ZEST", appParams$maxSeen, ""),
                     minNotSeen = ifelse(algorithm == "ZEST", appParams$minNotSeen, ""),
                     stimChoice = ifelse(algorithm == "ZEST", appParams$stimChoice, ""),
-                    guess = appParams$guess, priorSd = appParams$priorSd, tracking = tracking,
+                    gh = subj$gh, tracking = tracking,
                     prlx = runParams$prl$x, prly = runParams$prl$y,
                     onhx = runParams$onh$x, onhy = runParams$onh$y,
-                    bscx = ifelse(runParams$eye == "R", patient$odbscx, patient$osbscx),
-                    bscy = ifelse(runParams$eye == "R", patient$odbscy, patient$osbscy),
+                    bscx = subj$bscx, bscy = subj$bscy,
                     fp = NA, fpt = NA, fpr = NA, fn = NA, fnt = NA, fnr = NA,
                     npres = NA, respTimeMean = NA, respTimeSd = NA,
                     duration = NA, pause = NA, comments = comments)

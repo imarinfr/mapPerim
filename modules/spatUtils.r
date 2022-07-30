@@ -1,6 +1,6 @@
 RMIN <- 4 # minimum angle in Jansonius modified polar coordinates
 RMAX <- 100 # maximum angle
-RES <- 0.01 # resolution for rendering the scotoma paths
+RES <- 0.1 # resolution for rendering the scotoma paths
 RESN <- 0.5 # resolution for getting the normal vectors to a scotoma path
 NLOCS <- 50 # points for inner and outer circular hulls
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
@@ -35,7 +35,7 @@ innerHull <- function() {
   xy <- modcartinv(data.frame(x = RMIN * cos(theta), y = RMIN * sin(theta)))
   return(list(x = xy$x, y = xy$y))
 }
-
+#
 # neighbors of a specific location
 neighbors <- function(loc, locs, tiles) {
   lpoly <- as.data.frame(tiles[[loc]])
@@ -75,7 +75,17 @@ filterScotomata <- function(locs, score) {
   return(locs)
 }
 # identify and number scotomata and score them
-scotomata <- function(locs, tiles) {
+scotomata <- function(locs, bscx, bscy, tiles) {
+  # center around the blind spot and sort by radius
+  # then sort locations by angle in counter-clockwise
+  rphi <- polar(data.frame(x = locs$x - bscx, y = locs$y - bscy))
+  idxpos <- which(rphi$phi > 0)
+  idxpos <- idxpos[order(rphi$phi[rphi$phi > 0])]
+  idxneg <- which(rphi$phi < 0)
+  idxneg <- idxneg[order(rphi$phi[rphi$phi < 0])]
+  idx <- c(idxpos, idxneg)
+  locs <- locs[idx,]
+  tiles <- tiles[idx]
   locs$scotoma <- 0
   locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles))))
   if(length(locidxs) == 0) return(locs)
@@ -93,7 +103,60 @@ scotomata <- function(locs, tiles) {
       locs$scotoma[c(loc, nn)] <- nscotoma
     }
   }
+  # count scotomata, if less than 4 points, then remove
+  locs$scotoma[locs$scotoma %in% which(table(locs$scotoma[locs$scotoma > 0]) < 4)] <- 0
+  # renumber if required
+  uscotoma <- unique(locs$scotoma[locs$scotoma > 0])
+  if(length(uscotoma) > 0) for(scotoma in 1:length(uscotoma))
+    locs$scotoma[locs$scotoma == uscotoma[scotoma]] <- scotoma
+  # sort back to top-down left-right criterion
+  locs <- locs[order(locs$x),]
+  locs <- locs[order(locs$y, decreasing = TRUE),]
   return(locs)
+}
+# gets the scotoma paths from a prior circle or maptest
+priorScotomaPaths <- function(subj, locs, score, resolution) {
+  locs$x <- locs$x - subj$bscx
+  locs$y <- locs$y - subj$bscy
+  r <- max(sqrt(locs$x^2 + locs$y^2))
+  locs$scotoma <- 0
+  tiles <- dirichlet(ppp(locs$x, locs$y, setminus.owin(
+    owin(poly = circularHull(r + resolution)), owin(poly = innerHull()))))$tiles
+  locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles))))
+  if(length(locidxs) == 0) return(NULL)
+  nscotoma <- 0
+  for(loc in locidxs) {
+    if(locs$scotoma[loc] != 0) next # already assigned to a scotoma
+    # if any of its neighbors have already been assigned, then this location and neighbors belong to the same scotoma
+    nn <-  neighbors(loc, locs, tiles)
+    nn <- nn[nn %in% locidxs] # keep only damaged locations
+    if(length(nn) > 0) nnscotoma <- max(locs$scotoma[nn])
+    else nnscotoma <- 0
+    if(nnscotoma != 0) locs$scotoma[c(loc, nn)] <- nnscotoma
+    else { # otherwise it is a new scotoma and all neighbors should be assigned that scotoma number
+      nscotoma <- nscotoma + 1
+      locs$scotoma[c(loc, nn)] <- nscotoma
+    }
+  }
+  locs <- filterScotomata(scotomata(locs, 0, 0, tiles), score)
+  if(sum(locs$scotoma) == 0) return(NULL)
+  paths <- lapply(1:max(locs$scotoma), function(scotoma) scotomaPaths(locs, 0, 0, scotoma, resolution))
+  paths[sapply(paths, is.null)] <- NULL
+  return(list(r = r, paths = paths))
+}
+# generate the space of test locations
+buildSpace <- function(bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, res) {
+  if(rmax <= rmin | xmax <= xmin | ymax <= ymin | res <= 0) return(NULL)
+  x <- seq(xmin, xmax, by = res)
+  y <- seq(ymax, ymin, by = -res)
+  # remove all points in the y axis
+  y <- y[y != 0]
+  locs <- data.frame(x = rep(x, times = length(y)), y = rep(y, each = length(x)))
+  locs$r <- sqrt((locs$x - bscx)^2 + (locs$y - bscy)^2)
+  idx <- locs$r >= rmin & locs$r <= rmax
+  if(sum(idx) == 0) return(NULL)
+  locs$scotoma <- 0
+  return(locs[idx,])
 }
 # general function to fit in Jansonius space
 jfphi <- function(r, phi0, sl) {
@@ -121,30 +184,26 @@ fphi <- function(r, fit) {
   return(interpolate(polar(xy), r))
 }
 # finds the radius at which a path first changes sign
-zeroRadius <- function(phi0, sl) {
+zeroCross <- function(phi0, sl, bscy) {
   r <- seq(RMIN, RMAX, by = 0.1)
   xy <- modcartinv(cart(data.frame(r = r, phi = jfphi(r, phi0, sl))))
+  xy$y <- xy$y + bscy
   idx <- which(sign(xy$y[1] * xy$y) < 0)[1]
+  if(is.na(idx)) return(RMAX)
   if(idx == 1) return(r[1])
-  r <- jpolar(data.frame(x = c(xy$x[idx - 1], xy$x[idx]),
-                         y = c(xy$y[idx - 1], xy$y[idx])))$r
-  r <- seq(r[1], r[2], by = 0.001)
-  xy <- modcartinv(cart(data.frame(r = r, phi = jfphi(r, phi0, sl))))
-  idx <- which(sign(xy$y[1] * xy$y) < 0)[1]
-  if(idx == 1) return(r[1])
-  return(jpolar(data.frame(x = xy$x[idx], y = xy$y[idx]))$r)
+  return(jpolar(data.frame(x = approx(xy$y[(idx - 1):idx], xy$x[(idx - 1):idx], xout = 0)$y, y = 0))$r)
 }
 # fit in the Jansonius space from points
-jfit <- function(xy) {
+jfit <- function(xy, mphi0, bscy) {
   rphi <- jpolar(xy)
   # get hemifield
-  if(mean(xy$y) >= 0) {
+  if(mean(xy$y) > 0) {
     phi0 <- 90
-    philims <- c(0, 180)
-    rphi$phi[rphi$phi <= 0] <- rphi$phi[rphi$phi <= 0] + 360
+    philims <- c(mphi0, 180)
+    rphi$phi[rphi$phi < 0] <- rphi$phi[rphi$phi < 0] + 360
   } else {
     phi0 <- -90
-    philims <- c(-180, 0)
+    philims <- c(-180, mphi0)
     rphi$phi[rphi$phi > 0] <- rphi$phi[rphi$phi > 0] - 360
   }
   cost <- function(par) sum((rphi$phi - jfphi(rphi$r, par[1], par[2]))^2)
@@ -152,15 +211,15 @@ jfit <- function(xy) {
                lower = c(philims[1], -Inf), upper = c(philims[2], Inf))$par
   phi0 <- fit[1]
   sl <- fit[2]
-  return(list(phi0 = phi0, sl = sl, rmax = zeroRadius(phi0, sl),
+  return(list(phi0 = phi0, sl = sl, rmax = zeroCross(phi0, sl, bscy),
               diff = rphi$phi - jfphi(rphi$r, phi0, sl)))
 }
 # returns the minimum and maximum boundary points of the scotoma
-boundaryLimits <-function(xy, resolution) {
+boundaryFits <-function(xy, bscy, resolution) {
   poly <- convexhull(ppp(xy$x, xy$y,
                          owin(xrange = c(min(xy$x), max(xy$x)),
                               yrange = c(min(xy$y), max(xy$y)))))
-  fit <- jfit(xy)
+  fit <- jfit(xy, 0, bscy)
   xymin <- xy[fit$diff < 0,]
   xymax <- xy[fit$diff > 0,]
   minbdry <- which(abs(bdist.points(ppp(xymin$x, xymin$y, poly))) < resolution)
@@ -168,9 +227,8 @@ boundaryLimits <-function(xy, resolution) {
   # patch: if only one point is selected add the previous one
   if(length(minbdry) == 1 && minbdry > 1) minbdry <- c(minbdry - 1, minbdry)
   if(length(maxbdry) == 1 && maxbdry > 1) maxbdry <- c(maxbdry - 1, maxbdry)
-  xymin <- xymin[minbdry,]
-  xymax <- xymax[maxbdry,]
-  return(list(xymin = xymin, xymax = xymax))
+  return(list(fitmin = jfit(xymin[minbdry,], fit$phi0, bscy),
+              fitmax = jfit(xymax[maxbdry,], fit$phi0, bscy)))
 }
 # Build a polygon delimiting the scotoma
 scotomaPolygon <-function(minpath, maxpath) {
@@ -214,11 +272,10 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
   locs <- locs[locs$scotoma == scotoma, c("x", "y")]
   locs$x <- locs$x - bscx
   locs$y <- locs$y - bscy
-  if(nrow(locs) < 5) return(NULL) # if not enough points, then no scotoma
-  boundaries <- boundaryLimits(locs, resolution)
   # fit minimum and maximum paths
-  fitmin <- jfit(boundaries$xymin)
-  fitmax <- jfit(boundaries$xymax)
+  bdry <- boundaryFits(locs, bscy, resolution)
+  fitmin <- bdry$fitmin
+  fitmax <- bdry$fitmax
   rcross <- (fitmin$phi0 - fitmax$phi0) / (fitmax$sl - fitmin$sl) + RMIN
   if(rcross <= RMIN) rcross <- RMAX
   # now, derive the mid path as the one that passes through the center of the scotoma
@@ -244,7 +301,7 @@ edgeIntersect <- function(xyn, edge, type) {
   d <- function(dist) {
     rphi <- fn(dist)
     dif <- edge$int + edge$sl * rphi$r - rphi$phi
-    return(ifelse(abs(dif) <= 180, dif, sign(dif) * (abs(dif) - 360)))
+    return(ifelse(abs(dif) < 180, dif, sign(dif) * (abs(dif) - 360)))
   }
   dsearch <- 0:10
   if(type == "max") s <- 1 # sign
@@ -292,5 +349,5 @@ locsRegions <- function(locs, paths, bscx, bscy, resolution, extent, rmax) {
 regionArea <- function(locs, resolution, region)
   return(ifelse(region == 0, 0, resolution^2 * sum(locs$region == region)))
 # computes the area of a scotoma
-scotomaArea <- function(locs, resolution, region)
-  return(resolution^2 * sum(1 - locs$level[locs$region == region], na.rm = TRUE))
+scotomaArea <- function(locs, resolution, scotoma)
+  return(ifelse(scotoma == 0, 0, resolution^2 * sum(locs$scotoma == scotoma)))

@@ -1,5 +1,6 @@
 source("modules/serverUtils.r", local = TRUE)
 source("modules/kineticRoutines.r", local = TRUE)
+source("modules/spatUtils.r", local = TRUE) # TODO: I think I need it here to send parameters and handle path generation from here
 # test server
 server <- future({
   set.seed(Sys.time())

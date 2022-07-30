@@ -83,8 +83,8 @@ circle <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(circleResPlot(locs(), runParams(), runType, input$nreps))
-  output$textres <- renderUI(renderCircleResult(resTrial(), res, nrow(locs()), runType))
+  output$plotres <- renderPlot(plotHeightCircle(locs(), runParams(), runType, input$nreps))
+  output$textres <- renderUI(renderResultsCircle(resTrial(), res, nrow(locs()), runType))
   ##############
   # main control
   ##############
@@ -218,7 +218,7 @@ circle <- function(input, output, session) {
     statement <- paste("opiHeightInit", runParams()$eye)
     ShinySender$push(title = "opiStatement", message = statement)
     locs(generateHeightTestLocations(input$size1, appParams$guess, runParams()))
-    sendCircleLocs(locs())
+    sendLocsCircle(locs())
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
@@ -266,7 +266,7 @@ circle <- function(input, output, session) {
                                      input$n1, input$n2, input$n3,
                                      input$size1, input$size2, input$size3,
                                      runParams(), patient()$age, input$gh - input$ddb))
-    sendCircleLocs(locs())
+    sendLocsCircle(locs())
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
@@ -358,7 +358,7 @@ circle <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 11)
-        resReceived <- parseCircleResults(runType, received, tt, tp)
+        resReceived <- parseResultsCircle(runType, received, tt, tp)
       else
         msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived)) {
@@ -420,7 +420,10 @@ circle <- function(input, output, session) {
     if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "circle", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    locs <- locs()[,c("x", "y", "circle", "size", "th", "level")]
+    locs <- locs[order(locs$x),]
+    locs <- locs[order(locs$y, decreasing = TRUE),]
+    write.csv(locs, file = fnamelocs, row.names = FALSE)
     write.csv(dat, file = fname, row.names = FALSE)
     savePDFCircle(fnamePdf, tail(dat, 1), locs(), res)
   }

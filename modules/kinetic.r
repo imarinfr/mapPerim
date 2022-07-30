@@ -17,6 +17,10 @@ kineticUI <- function(id) {
               column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
             ),
             fluidRow(
+              column(6, numericInput(ns("score"), "Score", value = 2)),
+              column(6, numericInput(ns("size"), "Size", value = 0.43))
+            ),
+            fluidRow(
               column(6, numericInput(ns("par1"), "PAR1", value = 1)),
               column(6, numericInput(ns("par2"), "PAR2", value = 2))
             ),
@@ -28,13 +32,22 @@ kineticUI <- function(id) {
       ),
       column(5,
         fluidRow(
-          column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
+          column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE)),
+          column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "circle", inline = TRUE))
         ),
         br(),
         fluidRow(
           column(12, div(dataTableOutput(ns("priorTests")), style = "font-size: 70%"))
         )
       )
+    ),
+    fluidRow(
+      column(2, numericInput(ns("rmin"), "R min", value = 6)),
+      column(2, numericInput(ns("rmax"), "R max", value = 30)),
+      column(2, numericInput(ns("xmin"), "X min", value = -30)),
+      column(2, numericInput(ns("xmax"), "X max", value = 30)),
+      column(2, numericInput(ns("ymin"), "Y min", value = -30)),
+      column(2, numericInput(ns("ymax"), "Y max", value = 30))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
@@ -46,7 +59,7 @@ kineticUI <- function(id) {
         }
       ),
       column(4, align = "center",
-        actionButton(ns("kinetic"), label = "Kinetic Perimetry", width = "70%", disabled = TRUE)
+        actionButton(ns("kinetic"), label = "Start Test", width = "70%", disabled = TRUE)
       ),
       column(2, actionButton(ns("close"), label = "Close OPI", width = "100%",  disabled = TRUE)),
       column(4, align = "center",
@@ -64,8 +77,10 @@ kineticUI <- function(id) {
 kinetic <- function(input, output, session) {
   ns <- session$ns
   tsel <- reactive(!is.null(input$priorTests_rows_selected))
+  row <- NULL
   priorsTable <- NULL
   priorTests <- reactiveVal(NULL)
+  priorTestsProxy  <- dataTableProxy("priorTests")
   msg <- reactiveVal("Press Start OPI")
   resTrial <- reactiveVal(NULL)
   running <- FALSE
@@ -82,31 +97,70 @@ kinetic <- function(input, output, session) {
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$priorTests <- renderDataTable(priorTests())
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(kineticPlot(locs(), runParams()))
-  output$textres <- renderUI(renderKineticResult(resTrial(), res, nrow(locs())))
+  output$plotres <- renderPlot(plotKinetic(locs(), runParams(), input$rmin, input$rmax,
+                                           input$xmin, input$xmax, input$ymin, input$ymax))
+  output$textres <- renderUI(renderResultsKinetic(resTrial(), res))
   #########################
   # select prior tests data
   #########################
   # fill priorTests table
   observe({
-    priorsTable <<- fillPriorTestTableKinetic(patient())
-    priorTests(formatPriorTestTableKinetic(priorsTable))
+    if(is.null(input$prior))
+      priorsTable <<- fillPriorTestTable(patient(), "circle")
+    else
+      priorsTable <<- fillPriorTestTable(patient(), input$prior)
+    priorTests(formatPriorTestTable(priorsTable))
   }) %>% bindEvent(patient(), ignoreInit = TRUE)
   observe({
-    req(newCircles())
-    priorsTable <<- fillPriorTestTableKinetic(patient())
-    priorTests(formatPriorTestTableKinetic(priorsTable))
-    newCircles(FALSE)
-  }) %>% bindEvent(newCircles(), ignoreInit = TRUE)
-  # selected prior test
+    priorsTable <<- fillPriorTestTable(patient(), input$prior)
+    priorTests(formatPriorTestTable(priorsTable))
+  }) %>% bindEvent(input$prior, ignoreInit = TRUE)
   observe({
-    if(tsel()) {# check if a patient has been selected or deselected
-      locs(getPriorTestLocationsKinetic(priorsTable[input$priorTests_rows_selected,]))
-      if(opiInitialized()) enableElements("kinetic")
-    } else {
-      locs(NULL)
-      disableElements("kinetic")
-    }  }) %>% bindEvent(tsel(), ignoreInit = TRUE)
+    req(newMaps())
+    if(is.null(input$prior))
+      priorsTable <<- fillPriorTestTable(patient(), "circle")
+    else
+      priorsTable <<- fillPriorTestTable(patient(), input$prior)
+    priorTests(formatPriorTestTable(priorsTable))
+    newMaps(FALSE)
+  }) %>% bindEvent(newMaps(), ignoreInit = TRUE)
+  # selected prior test
+  observe({ # check if a patient has been selected or deselected
+    if(!running) {
+      if(tsel()) {
+        row <<- input$priorTests_rows_selected
+        fillPars()
+      } else {
+        #alg(NULL) #TODO
+        disableElements("kinetic")
+      }
+    } else selectRows(priorTestsProxy, row)
+  }) %>% bindEvent(tsel(), ignoreInit = TRUE)
+  # change resolution, boundary parameters, etc
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$size, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$score, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$rmax, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$xmin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$xmax, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$ymin, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   ##############
   # main control
   ##############
@@ -282,7 +336,6 @@ kinetic <- function(input, output, session) {
     msg("Results have been saved")
     removeModal()
   }) %>% bindEvent(input$save, ignoreInit = TRUE)
-  
   ##################
   # Control routines
   ##################
@@ -323,6 +376,17 @@ kinetic <- function(input, output, session) {
   ##########
   # Routines
   ##########
+  fillPars <- function() { # TODO
+    showModal(modalDialog(title = "Kinetic perimetry initialization", "Selecting initial test locations", footer = NULL))
+    #alg(initialTestLocations(priorsTable[row,], input$prior, input$nreps,
+    #                         input$resolution, input$extent, input$score, input$size,
+    #                         input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    removeModal()
+    #if(is.null(alg())) {
+    #  disableElements("kinetic")
+    #  errorMessage("No test regions found")
+    #} else if(opiInitialized()) enableElements("kinetic")
+  }
   initRunVariables <- function() {
     resTrial(NA) # to force refresh
     resTrial(NULL)

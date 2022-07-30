@@ -1,9 +1,14 @@
 reportUI <- function(id) {
+  testTypes <- list("Static" = "sap", "Circle" = "circle", "Map" = "map", "Depth" = "depth", "Kinetic" = "kinetic")
   ns <- NS(id)
   tagList(
-    fluidRow(column(12, div(dataTableOutput(ns("records")), style = "font-size: 75%"))),
-    fluidRow(br(), column(8, plotOutput(ns("plotres"))), column(4, htmlOutput(ns("textres")))),
-    fluidRow(column(8, align = "center", br(), disabled(actionButton(ns("genpdf"), "Generate PDF"))))
+    fluidRow(
+      column(3, br(), br(), radioButtons(ns("type"), "Perimetry Type", choices = testTypes, selected = "map")),
+      column(9, div(dataTableOutput(ns("records")), style = "font-size: 70%"))
+    ),
+    br(),
+    fluidRow(column(8, plotOutput(ns("plotres"))), column(4, htmlOutput(ns("textres")))),
+    fluidRow(column(8, align = "center", disabled(actionButton(ns("genpdf"), "Generate PDF"))))
   )
 }
 
@@ -16,30 +21,29 @@ report <- function(input, output, session) {
   eye <- NULL
   foveadb <- NULL
   reports <- NULL
+  reportTable <- reactiveVal(NULL)
   #########
   # outputs
   #########
+  output$records <- renderDataTable(reportTable())
   output$plotres <- renderPlot(showPlot(record(), locs()))
-  output$textres <- renderUI(HTML(generateReport(record(), res(), nrow(locs()))))
+  output$textres <- renderUI(HTML(generateReport(record(), res(), locs())))
   ########
   # Events
   ########
-  # if selected patient db has changed
+  # if there are new reports
   observe({
       newReports(FALSE)
-      # get new reports if any exist
-      reports <<- getReports(patientTable)
-      if(!is.null(reports)) {
-        # rearrange and change column names for output
-        reportsOut <- reports[,c("id", "eye", "name", "date", "time", "testType", "machine")]
-        reportsOut$name <- paste(reports$name, reports$surname)
-        names(reportsOut) <- c("ID", "Eye", "Name", "Date", "Time", "Type", "Device")
-        output$records <- renderDataTable(reportsOut, rownames = FALSE, server = FALSE, selection = "single",
-                                          options = list(pageLength = 5, lengthChange = FALSE))
-      }
+      reports <<- selectReports(getReports(patientTable), input$type)
+      reportTable(formatReportTable(reports))
     }
   ) %>% bindEvent(newReports())
-  # selected patient
+  # fill priorTests table
+  observe({
+    reports <<- selectReports(getReports(patientTable), input$type)
+    reportTable(formatReportTable(reports))
+  }) %>% bindEvent(input$type)
+  # selected record
   observe({
     if(rsel()) {
       results <- getResults(reports[input$records_rows_selected,])

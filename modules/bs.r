@@ -80,8 +80,8 @@ bs <- function(input, output, session) {
   output$patient <- renderUI(parsePatientOutput(patient()))
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(bsPlot(res(), runParams(), input$xstep1, input$ystep1))
-  output$textres <- renderUI(renderBsResult(resTrial(), res()))
+  output$plotres <- renderPlot(plotBs(res(), runParams(), input$xstep1, input$ystep1))
+  output$textres <- renderUI(renderResultsBs(resTrial(), res()))
   ##############
   # main control
   ##############
@@ -339,7 +339,7 @@ bs <- function(input, output, session) {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
       if(length(received) == 9)
-        resReceived <- parseBsResults(received, tt, tp)
+        resReceived <- parseResultsBs(received, tt, tp)
       else
         msg(errortxt("Wrong number of parameters received"))
       if(!is.null(resReceived))
