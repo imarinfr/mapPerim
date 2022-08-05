@@ -25,8 +25,8 @@ heightSetup <- function(appParams, pars, locs) {
     }, list(x = x, y = y, size = size))
     return(ff)
   }
-  states <- initHeightStates(pars$eye, appParams, locs)
-  settings <- initHeightSettings(appParams, pars, locs, makeStimHelper)
+  states <- initHeightStates(locs, appParams)
+  settings <- initHeightSettings(locs, appParams, pars, makeStimHelper)
   return(list(states = states, settings = settings))
 }
 # prepare test settings for circle perimetry
@@ -42,12 +42,12 @@ circleSetup <- function(appParams, pars, locs) {
     }, list(x = x, y = y, size = size))
     return(ff)
   }
-  states <- initCircleStates(pars$eye, pars$nreps, locs, makeStimHelper)
-  settings <- initCircleSettings(appParams, pars, locs)
+  states <- initCircleStates(locs, pars$nreps, makeStimHelper)
+  settings <- initCircleSettings(locs, appParams, pars)
   return(list(states = states, settings = settings))
 }
 # init states for height estimation perimetry
-initHeightStates <- function(eye, appParams, locs) {
+initHeightStates <- function(locs, appParams) {
   states <- NULL
   # add offset to the domain
   offset <- 5
@@ -62,7 +62,7 @@ initHeightStates <- function(eye, appParams, locs) {
   return(states)
 }
 # init settings for height estimation 
-initHeightSettings <- function(appParams, pars, locs, makeStimHelper) {
+initHeightSettings <- function(locs, appParams, pars, makeStimHelper) {
   settings <- pars
   settings$makeStimHelper <- makeStimHelper
   settings$minstim <- appParams$minStim
@@ -74,16 +74,15 @@ initHeightSettings <- function(appParams, pars, locs, makeStimHelper) {
   return(settings)
 }
 # init states for circle perimetry
-initCircleStates <- function(eye, nreps, locs, makeStimHelper) {
+initCircleStates <- function(locs, nreps, makeStimHelper) {
   states <- NULL
-  if(eye == "L") locs$x <- -locs$x
   for(loc in 1:nrow(locs))
     states[[loc]] <- circle.start(locs$x[loc], locs$y[loc], locs$size[loc],
                                   locs$th[loc], nreps, makeStimHelper)
   return(states)
 }
 # init setigns for circle perimetry
-initCircleSettings <- function(appParams, pars, locs) {
+initCircleSettings <- function(locs, appParams, pars) {
   settings <- pars
   settings$machine <- appParams$machine
   settings$respWin <- appParams$respWin

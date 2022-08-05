@@ -1,7 +1,7 @@
 sapUI <- function(id) {
   ns <- NS(id)
-  gridNames <- names(grids)
-  names(gridNames) <- unname(sapply(grids, function(gg) return(gg$name)))
+  gridNames <- c("select", names(grids))
+  names(gridNames) <- c("Select grid", unname(sapply(grids, function(gg) return(gg$name))))
   algorithms <- list("ZEST" = "ZEST", "Full Threshold" = "FT", "Staircase 4-2" = "staircase")
   targets <- list("Point" = 0, "Square" = 1)
   tagList(
@@ -12,7 +12,7 @@ sapUI <- function(id) {
       ),
       column(8,
         fluidRow(
-          column(4, selectInput(ns("grid"), "Grid", choices = gridNames, selected = gridNames[1])),
+          column(4, selectInput(ns("grid"), "Grid", choices = gridNames, selected = "select")),
           column(5, selectInput(ns("algorithm"), "Algorithm", choices = algorithms, selected = "ZEST"))
         ),
         fluidRow(
@@ -135,6 +135,10 @@ sap <- function(input, output, session) {
   ########
   # if grid changes delete grid results
   observe({
+    if(opiInitialized() && input$grid != "select")
+      enableElements(c("fovea", "run"))
+    else
+      disableElements(c("fovea", "run"))
     initRunVariables("A")
   }) %>% bindEvent(input$grid)
   # if fixation point changes, update target as required
@@ -180,7 +184,8 @@ sap <- function(input, output, session) {
       initRunVariables("A")
       opiInitialized(TRUE)
       disableElements(c("machine", "init"))
-      enableElements(c("fovea", "close", "run"))
+      enableElements("close")
+      if(input$grid != "select") enableElements(c("fovea", "run"))
       msg(msgtxt$message)
     } else {
       ShinySender$push(title = "CMD", message = "opiClose")
@@ -400,13 +405,15 @@ sap <- function(input, output, session) {
       res <<- res[res$type != "F",]
     }
     if(type == "A" || type == "N") {
-      ll <- grids[[input$grid]]$locs
-      if(!is.na(runParams()$eye) & runParams()$eye == "L") ll$x <- -ll$x
-      ll$th <- NA
-      ll$done <- FALSE
-      locs(ll)
-      # remove all results but those at the fovea
-      res <<- res[res$type == "F",]
+      if(input$grid != "select") {
+        ll <- grids[[input$grid]]$locs
+        if(!is.na(runParams()$eye) & runParams()$eye == "L") ll$x <- -ll$x
+        ll$th <- NA
+        ll$done <- FALSE
+        locs(ll)
+        # remove all results but those at the fovea
+        res <<- res[res$type == "F",]
+      } else locs(NULL)
     }
   }
   updateLocations <- function(resReceived) {
@@ -428,14 +435,16 @@ sap <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveSap(patient(), appParams, input$algorithm, input$grid, runParams(),
-                         input$tracking, tdate, ttime, input$comments, res, foveadb())
+    datsave <- dat <- prepareToSaveSap(patient(), appParams, input$algorithm, input$grid, runParams(),
+                                       input$tracking, tdate, ttime, input$comments, res, foveadb())
     # if file exist, append result
-    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "w", "th")], file = fnamelocs, row.names = FALSE)
-    write.csv(dat, file = fname, row.names = FALSE)
-    savePDFSap(fnamePdf, tail(dat, 1), locs(), res)
+    locs <- locs()[,c("x", "y", "w", "th")]
+    if(dat$eye == "L") locs$x <- -locs$x
+    write.csv(locs, file = fnamelocs, row.names = FALSE)
+    write.csv(datsave, file = fname, row.names = FALSE)
+    savePDF(fnamePdf, dat, locs, res)
   }
 }

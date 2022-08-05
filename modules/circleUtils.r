@@ -72,32 +72,26 @@ parseResultsCircle <- function(runType, received, tt, tp) {
 # generate the plot with results
 plotHeightCircle <- function(locs, runParams, runType, nreps) {
   ellipseColor <- "gray92"
-  eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
-  bscy <- runParams$bs$y
-  templatePlotCircle(eye, bscx, bscy)
+  templatePlotCircle(runParams$eye, runParams$bs$x, runParams$bs$y)
   if(!is.null(locs)) {
-    if(runType == "H") plotHeight(locs, eye)
-    if(runType == "C") plotCircle(locs, eye, nreps)
+    if(runType == "H") plotHeight(locs)
+    if(runType == "C") plotCircle(locs, nreps)
   }
 }
 # plot results from circle perimetry
-plotHeight <- function(locs, eye) {
+plotHeight <- function(locs) {
   cexSmall <- 0.5
   cols <- rep("gray25", nrow(locs))
   cols[!locs$seen] <- "red"
-  if(eye == "L") locs$x <- -locs$x
   isna <- is.na(locs$seen)
   if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
   if(any(!isna)) text(locs$x[!isna], locs$y[!isna], locs$level[!isna], col = cols, font = 2)
 }
 # plot results from circle perimetry
-plotCircle <- function(locs, eye, nreps) {
+plotCircle <- function(locs, nreps) {
   cexSmall <- 0.5
   cexMedium <- 0.75
   cexBig <- 1.25
-  if(eye == "L") locs$x <- -locs$x
   isna <- is.na(locs$seen)
   if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
   if(any(!isna)) {

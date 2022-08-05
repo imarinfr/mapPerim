@@ -79,12 +79,16 @@ plotMap <- function(alg, runParams, space, rmin, rmax, xmin, xmax, ymin, ymax) {
   bscy <- runParams$bs$y
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(alg) && !is.null(alg$locs)) {
-    for(region in unique(alg$locs$region[alg$locs$region > 0]))
-      plot(shift(alg$paths[[region]]$poly, vec = c(bscx, bscy)), add = TRUE, col = scotomaCol, border = scotomaCol)
-    if(space)
-      points(alg$locs$x[alg$locs$region == 0], alg$locs$y[alg$locs$region == 0], pch = 19, cex = cexMini, col = "gray")
-    locs <- alg$locs[alg$locs$region > 0,]
+    for(region in unique(alg$locs$region[alg$locs$region > 0])) {
+      poly <- alg$paths[[region]]$poly
+      if(eye == "L") poly <- affine(poly, mat = diag(c(-1, 1)))
+      plot(poly, add = TRUE, col = scotomaCol, border = scotomaCol)
+    }
+    locs <- alg$locs
     if(eye == "L") locs$x <- -locs$x
+    if(space)
+      points(locs$x[locs$region == 0], locs$y[locs$region == 0], pch = 19, cex = cexMini, col = "gray")
+    locs <- locs[locs$region > 0,]
     isna <- is.na(locs$seen)
     seen <- !isna & !is.na(locs$level) & locs$level == 1
     notSeen <- !isna & !is.na(locs$level) & locs$level < 1

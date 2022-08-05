@@ -410,21 +410,22 @@ circle <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$circles,
+    datsave <- dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$circles,
                                input$nreps, input$gh, input$ddb,
                                input$radius1, input$n1, input$size1,
                                input$radius2, input$n2, input$size2,
                                input$radius3, input$n3, input$size3,
                                input$tracking, tdate, ttime, input$comments, res)
     # if file exist, append result
-    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
     locs <- locs()[,c("x", "y", "circle", "size", "th", "level")]
+    if(dat$eye == "L") locs$x <- -locs$x
     locs <- locs[order(locs$x),]
     locs <- locs[order(locs$y, decreasing = TRUE),]
     write.csv(locs, file = fnamelocs, row.names = FALSE)
-    write.csv(dat, file = fname, row.names = FALSE)
-    savePDFCircle(fnamePdf, tail(dat, 1), locs(), res)
+    write.csv(datsave, file = fname, row.names = FALSE)
+    savePDF(fnamePdf, dat, locs, res)
   }
 }

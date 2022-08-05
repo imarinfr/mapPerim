@@ -46,12 +46,12 @@ plotSap <- function(res, locs, runParams, foveadb) {
       col <- fovcol
       cex <- 0
     } else {
-      if(eye == "L") res$x <- -res$x
       col <- cols[locs$w[res$loc]]
       locs <- locs[-res$loc,]
       cex <- ptcex
     }
-    ccol <- (appParams$minStim - res$level) / (appParams$minStim - appParams$maxStim) * (1 - 1.5 * bglum) + 1.5 * bglum
+    ccol <- (appParams$minStim - res$level) / (appParams$minStim - appParams$maxStim) *
+      (1 - 1.5 * bglum) + 1.5 * bglum
     ccol <- paste0(gray(ccol), alpha)
     draw.circle(res$x, res$y, radius = res$size / 2, col = ccol, border = NA)
     points(res$x, res$y, pch = 19, cex = cex, col = col)

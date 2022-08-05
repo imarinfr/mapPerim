@@ -1,9 +1,7 @@
 kineticUI <- function(id) {
   ns <- NS(id)
-  gridNames <- names(grids)
-  names(gridNames) <- unname(sapply(grids, function(gg) return(gg$name)))
-  algorithms <- list("ZEST" = "ZEST", "Full Threshold" = "FT", "Staircase 4-2" = "staircase")
   targets <- list("Point" = 0, "Square" = 1)
+  type <- list("Normal to path" = 0, "Follow path" = 1)
   tagList(
     fluidRow(
       column(7,
@@ -14,18 +12,20 @@ kineticUI <- function(id) {
           ),
           column(6,
             fluidRow(
-              column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
+              column(7, selectInput(ns("target"), "Fix target", choices = targets, selected = 0)),
+              column(5, numericInput(ns("ddb"), "\u0394dB", value = 5))
+            ),
+            fluidRow(
+              column(12, selectInput(ns("type"), "Type", choices = type, selected = 0))
             ),
             fluidRow(
               column(6, numericInput(ns("score"), "Score", value = 2)),
               column(6, numericInput(ns("size"), "Size", value = 0.43))
             ),
             fluidRow(
-              column(6, numericInput(ns("par1"), "PAR1", value = 1)),
-              column(6, numericInput(ns("par2"), "PAR2", value = 2))
-            ),
-            fluidRow(
-              column(6, numericInput(ns("par3"), "PAR3", value = 3))
+              column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 1)),
+              column(6, hidden(numericInput(ns("resolution"), "Res (\u00B0)", value = 2))),
+              column(6, hidden(numericInput(ns("offset"), "Offset (\u00B0)", value = 0)))
             )
           )
         )
@@ -33,7 +33,7 @@ kineticUI <- function(id) {
       column(5,
         fluidRow(
           column(6, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE)),
-          column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "circle", inline = TRUE))
+          column(6, radioButtons(ns("prior"), "Prior", choices = c("circle", "map"), selected = "map", inline = TRUE))
         ),
         br(),
         fluidRow(
@@ -87,7 +87,7 @@ kinetic <- function(input, output, session) {
   finished <- reactiveVal(FALSE)
   state <- NA
   res <- NULL
-  locs <- reactiveVal(NULL)
+  alg <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
   #########
@@ -97,7 +97,7 @@ kinetic <- function(input, output, session) {
   output$initInfo <- renderUI(parseRunParams(runParams()))
   output$priorTests <- renderDataTable(priorTests())
   output$msgconn <- renderText(msg())
-  output$plotres <- renderPlot(plotKinetic(locs(), runParams(), input$rmin, input$rmax,
+  output$plotres <- renderPlot(plotKinetic(alg(), runParams(), input$rmin, input$rmax,
                                            input$xmin, input$xmax, input$ymin, input$ymax))
   output$textres <- renderUI(renderResultsKinetic(resTrial(), res))
   #########################
@@ -131,7 +131,7 @@ kinetic <- function(input, output, session) {
         row <<- input$priorTests_rows_selected
         fillPars()
       } else {
-        #alg(NULL) #TODO
+        alg(NULL)
         disableElements("kinetic")
       }
     } else selectRows(priorTestsProxy, row)
@@ -143,6 +143,12 @@ kinetic <- function(input, output, session) {
   observe({
     if(tsel()) fillPars()
   }) %>% bindEvent(input$score, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$resolution, ignoreInit = TRUE)
+  observe({
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$offset, ignoreInit = TRUE)
   observe({
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
@@ -161,6 +167,17 @@ kinetic <- function(input, output, session) {
   observe({
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
+  # type of kinetic perimetry
+  observe({
+    if(input$type == 0) {
+      hide("offset")
+      show("resolution")
+    } else {
+      hide("resolution")
+      show("offset")
+    }
+    if(tsel()) fillPars()
+  }) %>% bindEvent(input$type)
   ##############
   # main control
   ##############
@@ -378,14 +395,14 @@ kinetic <- function(input, output, session) {
   ##########
   fillPars <- function() { # TODO
     showModal(modalDialog(title = "Kinetic perimetry initialization", "Selecting initial test locations", footer = NULL))
-    #alg(initialTestLocations(priorsTable[row,], input$prior, input$nreps,
-    #                         input$resolution, input$extent, input$score, input$size,
-    #                         input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    alg(initAlgorithmKinetic(priorsTable[row,], input$prior, input$type, input$speed,
+                              input$resolution, input$offset, input$score, input$size,
+                              input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
     removeModal()
-    #if(is.null(alg())) {
-    #  disableElements("kinetic")
-    #  errorMessage("No test regions found")
-    #} else if(opiInitialized()) enableElements("kinetic")
+    if(is.null(alg)) {
+      disableElements("depth")
+      errorMessage("No test regions found")
+    } else if(opiInitialized()) enableElements("depth")
   }
   initRunVariables <- function() {
     resTrial(NA) # to force refresh
@@ -396,15 +413,6 @@ kinetic <- function(input, output, session) {
     tp0 <<- tt <<- tp <<- 0
     tt0 <<- Sys.time()
     res <<- NULL
-  }
-  updateLocations <- function(resReceived) {
-    ll <- locs()
-    idx <- which(ll$x == resReceived$x & ll$y == resReceived$y)
-    ll$level[idx] <- resReceived$level
-    ll$th[idx] <- resReceived$th
-    ll$seen[idx] <- resReceived$seen
-    ll$done[idx] <- resReceived$done
-    locs(ll)
   }
   saveResults <- function() {
     systime  <- Sys.time()
@@ -419,14 +427,14 @@ kinetic <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$nreps, input$gh,
-                               input$ddb, input$tracking, tdate, ttime, input$comments, res)
+    datsave <- dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$nreps, input$gh,
+                                          input$ddb, input$tracking, tdate, ttime, input$comments, res)
     # if file exist, append result
-    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
-    write.csv(dat, file = fname, row.names = FALSE)
-    savePDFCircle(fnamePdf, tail(dat, 1), locs(), res)
+    write.csv(alg()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(datsave, file = fname, row.names = FALSE)
+    savePDF(fnamePdf, dat, alg(), res)
   }
 }

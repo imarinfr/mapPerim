@@ -106,8 +106,7 @@ showPlotMap <- function(record, locs, sc, ps, new) {
   paths <- lapply(1:max(locs$scotoma), function(scotoma)
     scotomaPaths(locs, record$bscx, record$bscy, scotoma, record$resolution))
   for(region in unique(locs$region[locs$region > 0]))
-    plot(shift(paths[[region]]$poly, vec = c(record$bscx, record$bscy)),
-         add = TRUE, col = scotomaCol, border = scotomaCol)
+    plot(paths[[region]]$poly, add = TRUE, col = scotomaCol, border = scotomaCol)
   seen <- locs$level == 1
   notSeen <- locs$level < 1
   if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray25")
@@ -422,9 +421,6 @@ savePDF <- function(fname, record, locs, res) {
   width  <- 6
   height <- 2.5
   eye <- record$eye
-  bscx <- as.numeric(record$bscx)
-  bscy <- as.numeric(record$bscy)
-  foveadb <- record$foveadb
   pdf(file = fname, width = width, height = height)
   scrlist <- mountlayout()
   # plot

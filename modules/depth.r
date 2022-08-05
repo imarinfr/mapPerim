@@ -411,7 +411,7 @@ depth <- function(input, output, session) {
   ##########
   # Routines
   ##########
-  fillPars <- function() { # TODO
+  fillPars <- function() {
     showModal(modalDialog(title = "Depth perimetry initialization", "Selecting initial test locations", footer = NULL))
     locs(initAlgorithmDepth(priorsTable[row,], input$prior,
                             input$resolution, input$extent, input$score, input$size,
@@ -454,14 +454,14 @@ depth <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveDepth(priorsTable[row,], appParams, input$algorithm, input$grid, runParams(),
-                            input$tracking, tdate, ttime, input$comments, res)
+    datsave <- dat <- prepareToSaveDepth(priorsTable[row,], appParams, input$algorithm, input$grid, runParams(),
+                                         input$tracking, tdate, ttime, input$comments, res)
     # if file exist, append result
-    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
     write.csv(locs()[,c("x", "y", "size", "guess", "th")], file = fnamelocs, row.names = FALSE)
-    write.csv(dat, file = fname, row.names = FALSE)
-    #savePDFDepth(fnamePdf, tail(dat, 1), locs(), res)
+    write.csv(datsave, file = fname, row.names = FALSE)
+    savePDF(fnamePdf, dat, locs(), res)
   }
 }

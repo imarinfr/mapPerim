@@ -279,7 +279,10 @@ templatePlotCircle <- function(eye, bscx, bscy, xlim = c(-5, 30), ylim = c(-20, 
                                ellipseColor = "gray92", new = FALSE) {
   rad <- 1.5
   par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "L") xlim <- xlim[2:1]
+  if(eye == "L") {
+    bscx <- -bscx
+    xlim <- -xlim[2:1]
+  }
   r <- 30
   plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
        axes = FALSE, ann = FALSE, bty = "n")
@@ -312,10 +315,13 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
                             expf = 1.05, lty = 1, lwd = 1,
                             bg = "white", ps = 9, linCol = "lightgray",
                             ellipseColor = "gray92", new = FALSE) {
-  offset <- 0.5
   rad <- 1.5
   par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  if(eye == "L") xlim <- xlim[2:1]
+  bs <- owin(poly = innerHull(bscx, bscy))
+  if(eye == "L") {
+    bs <- affine(bs, mat = diag(c(-1, 1)), vec = c(2 * bscx, 0))
+    xlim <- -xlim[2:1]
+  }
   r <- 30
   plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
        axes = FALSE, ann = FALSE, bty = "n")
@@ -340,11 +346,11 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
     lines(x, y, col = linCol, lty = lty, lwd = lwd)
     l <- l + 10
   }
-  draw.ellipse(bscx, bscy, 2.75, 3.75, col = ellipseColor, border = ellipseColor)
+  plot(bs, add = TRUE, col = ellipseColor, border = ellipseColor)
   # adaptive test limits
   if(!is.null(rmin))
-    plot(intersect.owin(setminus.owin(shift(owin(poly = circularHull(rmax + offset)), c(bscx, bscy)),
-                                      shift(owin(poly = innerHull()), c(bscx, bscy))),
-                        owin(xrange = c(xmin - offset, xmax + offset),
-                             yrange = c(ymin - offset, ymax + offset))), add = TRUE, lty = 3)
+    plot(intersect.owin(setminus.owin(owin(poly = circularHull(bscx, bscy, rmax + OFFSET)),
+                                      owin(poly = circularHull(bscx, bscy, rmin - OFFSET))),
+                        owin(xrange = c(xmin - OFFSET, xmax + OFFSET),
+                             yrange = c(ymin - OFFSET, ymax + OFFSET))), add = TRUE, lty = 3)
 }

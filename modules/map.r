@@ -400,6 +400,10 @@ map <- function(input, output, session) {
     alg(initAlgorithmMap(priorsTable[row,], input$prior, input$nreps,
                          input$resolution, input$extent, input$score, input$size,
                          input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    pars <- runParams()
+    pars$eye <- alg()$subj$eye
+    pars$bs <- data.frame(x = alg()$subj$bscx, y = alg()$subj$bscy)
+    runParams(pars)
     removeModal()
     if(is.null(alg())) {
       disableElements("map")
@@ -471,15 +475,16 @@ map <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking, tdate, ttime, input$comments)
+    datsave <- dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking,
+                                       tdate, ttime, input$comments)
     # if file exist, append result
-    if(file.exists(fname)) dat <- rbind(read.csv(file = fname, colClasses = "character"), dat)
+    if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
     write.csv(alg()$res, file = fnamelog, row.names = FALSE)
     locs <- scotomata(alg()$locs, alg()$subj$bscx, alg()$subj$bscy, alg()$tiles)
     locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
     write.csv(locs[locs$region > 0, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
-    write.csv(dat, file = fname, row.names = FALSE)
-    #savePDFMap(fnamePdf, tail(dat, 1), alg()$locs, alg()$res)
+    write.csv(datsave, file = fname, row.names = FALSE)
+    savePDF(fnamePdf, dat, alg()$locs, alg()$res)
   }
 }

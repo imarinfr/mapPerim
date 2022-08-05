@@ -1,54 +1,36 @@
 enableKineticRunElements <- function()
-  enableElements(c("close", "kinetic", "target", "tracking", "prior", "par1", "par2", "par3", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
+  enableElements(c("close", "kinetic", "target", "ddb", "type", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 disableKineticRunElements <- function()
-  disableElements(c("close", "kinetic", "target", "tracking", "prior", "par1", "par2", "par3", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
-# fill table with circle tests for the patient
-fillPriorTestTableKinetic <- function(patient) {
-  if(is.null(patient) || is.na(patient$id)) return(NULL)
-  fname <- paste0("results/", patient$id, "_map.csv")
-  if(file.exists(fname)) {
-    priorTable <- read.csv(fname, stringsAsFactors = FALSE)
-    priorTable <- priorTable[order(priorTable$time, decreasing = TRUE),]
-    priorTable <- priorTable[order(priorTable$date, decreasing = TRUE),]
-    return(priorTable)
-  } else return(NULL)
-}
-# format prior tests table for output
-formatPriorTestTableKinetic <- function(priorTable) {
-  if(!is.null(priorTable))
-    table <- priorTable[,c(2, 3, 4, 6)]
-  else table <- data.frame(eye = character(0), date = character(0),
-                           time = character(0), machine = character(0))
-  names(table) <- c("Eye", "Date", "Time", "Machine")
-  table <- datatable(table, selection = "single", rownames = FALSE,
-                     options = list(pageLength = 5, lengthChange = FALSE))
-  table <- formatStyle(table, columns = 0, target = "row", lineHeight = "75%")
-  return(table)
-}
+  disableElements(c("close", "kinetic", "target", "ddb", "type", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "par3", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 # get locations from prior test
-getPriorTestLocationsKinetic <- function(priorTest) {
-  fname <- paste0("results/logs/", paste(priorTest$id, "map", "locs",
-                  gsub("-", "", priorTest$date),
-                  gsub(":", "", priorTest$time), sep = "_"), ".csv")
-  locs <- read.csv(fname, stringsAsFactors = FALSE)
-  return(locs[locs$level < 1,])
+initAlgorithmKinetic <- function(subj, prior, type, speed, resolution, offset, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
+  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
+  return(list(subj = subj, rmin = rmin, rmax = rmax, xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
+              type = type, speed = speed, resolution = resolution, offset = offset, score = score,
+              r = priorPaths$r, paths = priorPaths$paths, res = data.frame()))
 }
 # parse results of scotoma kinetic perimetry
 parseResultsKinetic <- function(received, tt, tp) {
   # TODO
 }
 # show results of scotoma kinetic perimetry
-plotKinetic <- function(locs, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
-  ellipseColor <- "gray92"
-  sc <- 0.5
-  cexSmall <- sc * 0.5
-  cexMedium <- sc * 0.75
-  cexBig <- sc * 1.25
+plotKinetic <- function(alg, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
+  d <- 5
+  scotomaCol <- "#FF000040"
   eye <- runParams$eye
   if(eye == "R") bscx <- runParams$bs$x
   else bscx <- -runParams$bs$x
   bscy <- runParams$bs$y
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
+  if(!is.null(alg))
+    for(path in alg$paths) {
+      plot(path$poly, add = TRUE, col = scotomaCol, border = scotomaCol)
+      xyn <- path$midnorm(seq(RMIN + alg$resolution, RMAX, by = alg$resolution))
+      for(i in 1:nrow(xyn))
+        lines(c(xyn$x[i] - d * xyn$nx[i], xyn$x[i] + d * xyn$nx[i]),
+              c(xyn$y[i] - d * xyn$ny[i], xyn$y[i] + d * xyn$ny[i]))
+      lines(path$mid(seq(RMIN, RMAX, by = RES)), lwd = 2, col = "red")
+    }
 }
 # parse results of scotoma kinetic perimetry
 renderResultsKinetic <- function(trialRes, locs) {
