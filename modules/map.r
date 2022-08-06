@@ -401,8 +401,9 @@ map <- function(input, output, session) {
                          input$resolution, input$extent, input$score, input$size,
                          input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
     pars <- runParams()
-    pars$eye <- alg()$subj$eye
-    pars$bs <- data.frame(x = alg()$subj$bscx, y = alg()$subj$bscy)
+    pars$eye <- priorsTable$eye[row]
+    priorsTable$bscx[row]
+    pars$bs <- data.frame(x = priorsTable$bscx[row], y = priorsTable$bscy[row])
     runParams(pars)
     removeModal()
     if(is.null(alg())) {
@@ -424,7 +425,10 @@ map <- function(input, output, session) {
   }
   updateLocations <- function(resReceived) {
     aa <- alg()
-    idx <- which(aa$locs$x == resReceived$x & aa$locs$y == resReceived$y)
+    x <- resReceived$x
+    y <- resReceived$y
+    if(runParams()$eye == "L") x <- -x
+    idx <- which(aa$locs$x == x & aa$locs$y == y)
     aa$locs$level[idx] <- resReceived$level
     aa$locs$th[idx] <- resReceived$th
     aa$locs$seen[idx] <- resReceived$seen
@@ -438,7 +442,7 @@ map <- function(input, output, session) {
     stage <- aa$stage + 1
     aa$r <- aa$r + input$proj
     # fit scotoma paths from current results
-    aa$paths <- lapply(1:max(locs$scotoma), function(scotoma)
+    aa$paths <- lapply(unique(locs$scotoma[locs$scotoma > 0]), function(scotoma)
       scotomaPaths(locs, aa$subj$bscx, aa$subj$bscy, scotoma, input$resolution))
     # project the paths
     locs$region <- locsRegions(locs, aa$paths, aa$subj$bscx, aa$subj$bscy, aa$resolution, aa$extent, aa$r)
@@ -485,6 +489,6 @@ map <- function(input, output, session) {
     locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
     write.csv(locs[locs$region > 0, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
     write.csv(datsave, file = fname, row.names = FALSE)
-    savePDF(fnamePdf, dat, alg()$locs, alg()$res)
+    savePDF(fnamePdf, dat, locs, alg()$res)
   }
 }

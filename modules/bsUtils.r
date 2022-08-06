@@ -99,7 +99,7 @@ computeBsLocation <- function(res) {
   return(data.frame(x = (left + right) / 2, y = (bottom + top) / 2))
 }
 # show results of blind spot test
-popupResults <- function(seen) {
+popupTestBsResults <- function(seen) {
   if(sum(seen) == 0)
     infoMessage(paste("Blind spot test successful: no trials seen out of", length(seen)))
   else

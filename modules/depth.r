@@ -416,6 +416,11 @@ depth <- function(input, output, session) {
     locs(initAlgorithmDepth(priorsTable[row,], input$prior,
                             input$resolution, input$extent, input$score, input$size,
                             input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    pars <- runParams()
+    pars$eye <- priorsTable$eye[row]
+    priorsTable$bscx[row]
+    pars$bs <- data.frame(x = priorsTable$bscx[row], y = priorsTable$bscy[row])
+    runParams(pars)
     removeModal()
     if(is.null(locs)) {
       disableElements("depth")
@@ -434,7 +439,10 @@ depth <- function(input, output, session) {
   }
   updateLocations <- function(resReceived) {
     ll <- locs()
-    idx <- which(ll$x == resReceived$x & ll$y == resReceived$y)
+    x <- resReceived$x
+    y <- resReceived$y
+    if(runParams()$eye == "L") x <- -x
+    idx <- which(ll$x == x & ll$y == y)
     ll$level[idx] <- resReceived$level
     ll$th[idx] <- resReceived$th
     ll$seen[idx] <- resReceived$seen

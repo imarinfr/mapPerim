@@ -52,8 +52,7 @@ plotDepth <- function(locs, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
   cexBig <- 0.75
   colScheme <- c(brewer.pal(brewer.pal.info$maxcolors[row.names(brewer.pal.info) == "RdYlBu"], "RdYlBu")[10:1])
   eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
+  bscx <- runParams$bs$x
   bscy <- runParams$bs$y
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(locs)) {

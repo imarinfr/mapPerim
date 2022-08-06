@@ -69,13 +69,12 @@ parseResultsMap <- function(received, tt, tp) {
 # show results of scotoma mapping perimetry
 plotMap <- function(alg, runParams, space, rmin, rmax, xmin, xmax, ymin, ymax) {
   cexMini <- 0.1
-  cexSmall <- 0.25
-  cexMedium <- 0.5
-  cexBig <- 0.75
+  cexSmall <- 0.2
+  cexMedium <- 0.3
+  cexBig <- 0.5
   scotomaCol <- "#FF000040"
   eye <- runParams$eye
-  if(eye == "R") bscx <- runParams$bs$x
-  else bscx <- -runParams$bs$x
+  bscx <- runParams$bs$x
   bscy <- runParams$bs$y
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(alg) && !is.null(alg$locs)) {

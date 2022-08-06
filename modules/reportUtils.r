@@ -46,11 +46,20 @@ getResults <- function(dat) {
   locs <- read.csv(fname, stringsAsFactors = FALSE)
   return(list(record = record, res = res, locs = locs))
 }
+# for map perimetry, obtain the scotomata
+processScotomata <- function(record, locs) {
+  r <- max(sqrt((locs$x - record$bscx)^2 + (locs$y - record$bscy)^2))
+  locs$scotoma <- 0
+  tiles <- dirichlet(ppp(locs$x, locs$y, setminus.owin(
+    owin(poly = circularHull(record$bscx, record$bscy, r + OFFSET)),
+    owin(poly = innerHull(record$bscx, record$bscy)))))$tiles
+  return(filterScotomata(scotomata(locs, record$bscx, record$bscy, tiles), record$score))
+}
 # show plot
 showPlot <- function(record, locs, cs = 1, ps = 9, new = FALSE) {
   if(is.null(locs)) return(NULL)
-  if(record$testType == "map" || record$testType == "kinetic")
-    showModal(modalDialog(title = "Report generation", "Doing the thing", footer = NULL))
+  if(record$testType == "map")
+    showModal(modalDialog(title = "Report generation", "Doing the other thing", footer = NULL))
   eye <- record$eye
   bscx <- as.numeric(record$bscx)
   bscy <- as.numeric(record$bscy)
@@ -59,7 +68,7 @@ showPlot <- function(record, locs, cs = 1, ps = 9, new = FALSE) {
   if(record$testType == "map") showPlotMap(record, locs, cs, ps, new)
   if(record$testType == "depth") showPlotDepth(record, locs, cs, ps, new)
   if(record$testType == "kinetic") showPlotKinetic(record, locs, cs, ps, new)
-  if(record$testType == "map" || record$testType == "kinetic")
+  if(record$testType == "map")
     removeModal()
 }
 # plot for static automated perimetry
@@ -96,20 +105,24 @@ showPlotCircle <- function(record, locs, sc, ps, new) {
 # plot for map perimetry
 showPlotMap <- function(record, locs, sc, ps, new) {
   offset <- sc * 0.5
-  cexSmall <- sc * 0.25
-  cexBig <- sc * 0.75
+  cexSmall <- sc * 0.05
+  cexBig <- sc * 0.25
   scotomaCol <- "#FF000040"
   templatePlot(record$eye, record$bscx, record$bscy, record$rmin,
                record$rmax, record$xmin, record$xmax, record$ymin, record$ymax,
-               ps = ps, new = new)
-  if(record$eye == "L") locs$x <- -locs$x
-  paths <- lapply(1:max(locs$scotoma), function(scotoma)
+               ltyBdry = 2, ps = ps, new = new)
+  idxscotoma <- unique(locs$scotoma[locs$scotoma > 0])
+  paths <- lapply(idxscotoma, function(scotoma)
     scotomaPaths(locs, record$bscx, record$bscy, scotoma, record$resolution))
-  for(region in unique(locs$region[locs$region > 0]))
-    plot(paths[[region]]$poly, add = TRUE, col = scotomaCol, border = scotomaCol)
+  if(length(idxscotoma) > 0) for(scotoma in 1:length(idxscotoma)) {
+    poly <- paths[[scotoma]]$poly
+    if(record$eye == "L") poly <- affine(poly, mat = diag(c(-1, 1)))
+    plot(poly, add = TRUE, col = scotomaCol, border = scotomaCol)
+  }
+  if(record$eye == "L") locs$x <- -locs$x
   seen <- locs$level == 1
   notSeen <- locs$level < 1
-  if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray25")
+  if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray75")
   locs <- locs[notSeen,]
   cols <- rep("#FDAE61", nrow(locs))
   cols[locs$level == 0] <- "#A50026"

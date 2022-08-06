@@ -106,6 +106,8 @@ scotomata <- function(locs, bscx, bscy, tiles) {
       locs$scotoma[c(loc, nn)] <- nscotoma
     }
   }
+  # return back to original position
+  locs[idx,] <- locs
   return(locs)
 }
 # gets the scotoma paths from a prior circle or map test
@@ -133,7 +135,8 @@ priorScotomaPaths <- function(subj, locs, score, resolution) {
   }
   locs <- filterScotomata(scotomata(locs, subj$bscx, subj$bscy, tiles), score)
   if(sum(locs$scotoma) == 0) return(NULL)
-  paths <- lapply(1:max(locs$scotoma), function(scotoma) scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, resolution))
+  paths <- lapply(unique(locs$scotoma[locs$scotoma >0]), function(scotoma)
+    scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, resolution))
   paths[sapply(paths, is.null)] <- NULL
   return(list(r = r, paths = paths))
 }
@@ -230,7 +233,17 @@ defaultFit <- function(xy, bscx, bscy, fit, offset) {
 alphaHull <- function(xy) {
   alpha <- 2 * max(sqrt((xy$x - mean(xy$x))^2 + (xy$y - mean(xy$y))^2))
   if(alpha > 10) alpha <- 10
-  return(ahull(xy, alpha = alpha)$ashape.obj$alpha.extremes)
+  hull <- tryCatch(ahull(xy, alpha = alpha)$ashape.obj$alpha.extremes,
+                   error = function(e) return(NULL))
+  k <- 0
+  while(is.null(hull)) {
+    k <- k + 1
+    alpha <- alpha + RES
+    hull <- tryCatch(ahull(xy, alpha = alpha)$ashape.obj$alpha.extremes,
+                     error = function(e) return(NULL))
+    if(k > 100) break
+  }
+  return(hull)
 }
 # returns the minimum and maximum boundary points of the scotoma
 boundaryFits <- function(xy, bscx, bscy, resolution) {
@@ -262,12 +275,12 @@ boundaryFits <- function(xy, bscx, bscy, resolution) {
   return(list(fitmin = fitmin, fitmid = fitmid, fitmax = fitmax))
 }
 # Build a polygon delimiting the scotoma
-scotomaPolygon <-function(minpath, maxpath) {
+scotomaPolygon <-function(minpath, maxpath, bscx, bscy) {
   r <- seq(RMIN, RMAX, by = RES)
   xymin <- minpath(r)
   xymax <- maxpath(r)
   poly <- rbind(xymin, xymax[nrow(xymax):1,])
-  return(owin(poly = poly))
+  return(setminus.owin(owin(poly = poly), owin(poly = innerHull(bscx, bscy))))
 }
 # returns four functions, one for the average path of the scotoma, one
 # each for the edges, and one to generate normal vectors at each point
@@ -325,7 +338,7 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
   return(list(min = minpath, minnorm = normal(minpath),
               mid = midpath, midnorm = normal(midpath),
               max = maxpath, maxnorm = normal(maxpath),
-              fits = fits, poly = scotomaPolygon(minpath, maxpath)))
+              fits = fits, poly = scotomaPolygon(minpath, maxpath, bscx, bscy)))
 }
 # find the intersection between a normal and an edge
 edgeIntersect <- function(xyn, edge, type) { # TODO is this being used at all?
@@ -360,8 +373,8 @@ extendScotoma <- function(locs, path, bscx, bscy, rmax, resolution, extent) {
   xmax <- xymax$x + extent * xymax$nx
   ymax <- xymax$y + extent * xymax$ny
   # if change of sign, then remove
-  ymin[sign(xymin$y[1] * ymin) < 0] <- 0
-  ymax[sign(xymax$y[1] * ymax) < 0] <- 0
+  ymin[sign(xymin$y[which(r >= REFRAD)[1]] * ymin) < 0] <- 0
+  ymax[sign(xymax$y[which(r >= REFRAD)[1]] * ymax) < 0] <- 0
   points <- data.frame(x = c(xmin, xmax[length(xmax):1]), y = c(ymin, ymax[length(ymax):1]))
   region <- tryCatch(setminus.owin(intersect.owin(owin(poly = points),
                                                   owin(poly = circularHull(bscx, bscy, rmax + OFFSET))),

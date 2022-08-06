@@ -56,9 +56,6 @@ bsUI <- function(id) {
     fluidRow(br(),
       column(8, plotOutput(ns("plotres"))),
       column(4, htmlOutput(ns("textres")))
-    ),
-    fluidRow(br(),
-      column(8, align = "center", disabled(actionButton(ns("update"), label = "Update blind spot", width = "30%"))),
     )
   )
 }
@@ -271,19 +268,6 @@ bs <- function(input, output, session) {
     removeModal()
     Sys.sleep(0.5)
   }) %>% bindEvent(input$testCancel, ignoreInit = TRUE)
-  # save test once finished
-  observe({ # save and allow to run a fresh search
-    if(runParams()$eye == "R") {
-      patientTable$odbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
-      patientTable$odbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y
-    } else {
-      patientTable$osbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
-      patientTable$osbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y
-    }
-    save(patientTable, file = "config/patientdb.rda")
-    disableElements("update")
-    msg(paste("Blind spot location updated in patient", patient()$id))
-  }) %>% bindEvent(input$update, ignoreInit = TRUE)
   # When test finishes
   observe({
     req(finished())
@@ -299,8 +283,17 @@ bs <- function(input, output, session) {
       rp <- runParams()
       rp$bs <- computeBsLocation(res())
       runParams(rp)
-      enableElements("update")
-    } else popupResults(res()$seen)
+      # save test once finished
+      if(runParams()$eye == "R") {
+        patientTable$odbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
+        patientTable$odbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y
+      } else {
+        patientTable$osbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
+        patientTable$osbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y
+      }
+      save(patientTable, file = "config/patientdb.rda")
+      infoMessage(paste0("Blind spot center save at position (", runParams()$bs$x, ", ", runParams()$bs$y, ")"))
+    } else popupTestBsResults(res()$seen)
     disableElements(c("pause", "stop"))
     # signal to the patient that the test has finished by changing the fixation target
     signalEndOfTest(appParams$machine)

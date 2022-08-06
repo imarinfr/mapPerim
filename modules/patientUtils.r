@@ -1,13 +1,13 @@
 # show or hide fields
 showPatientFields <- function()
   lapply(c("id", "name", "surname", "dob", "gender", "type",
-           "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osbsrx", "osbsry", "osdiagnostic", "oscomments",
-           "oddata", "odbs", "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odbsrx", "odbsry", "oddiagnostic", "odcomments",
+           "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osgh", "osdiagnostic", "oscomments",
+           "oddata", "odbs", "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odgh", "oddiagnostic", "odcomments",
            "save", "cancel"), showElement)
 hidePatientFields <- function()
   lapply(c("id", "name", "surname", "dob", "gender", "type",
-           "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osbsrx", "osbsry", "osdiagnostic", "oscomments",
-           "oddata", "odbs", "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odbsrx", "odbsry", "oddiagnostic", "odcomments",
+           "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "odgh", "osdiagnostic", "oscomments",
+           "oddata", "odbs", "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odgh", "oddiagnostic", "odcomments",
            "save", "cancel"), hideElement)
 # enable or disable fields
 enableMandatoryFields <- function()
@@ -37,8 +37,7 @@ fillRecord <- function(input) {
                     osoverrx     = input$osoverrx,
                     osbscx       = input$osbscx,
                     osbscy       = input$osbscy,
-                    osbsrx       = input$osbsrx,
-                    osbsry       = input$osbsry,
+                    osgh         = input$osgh,
                     osdiagnostic = input$osdiagnostic,
                     oscomments   = input$oscomments,
                     odva         = input$odva,
@@ -46,8 +45,7 @@ fillRecord <- function(input) {
                     odoverrx     = input$odoverrx,
                     odbscx       = input$odbscx,
                     odbscy       = input$odbscy,
-                    odbsrx       = input$odbsrx,
-                    odbsry       = input$odbsry,
+                    odgh         = input$odgh,
                     oddiagnostic = input$oddiagnostic,
                     odcomments   = input$odcomments,
                     stringsAsFactors = FALSE))
@@ -56,7 +54,7 @@ fillPatientFields <- function(session, idx, patientTable) {
   textFields <- c("id", "name", "surname", "type",
                   "osva", "osrx", "osoverrx", "osdiagnostic", "oscomments",
                   "odva", "odrx", "odoverrx", "oddiagnostic", "odcomments")
-  numericFields <- c("osbscx", "osbscy", "osbsrx", "osbsry", "odbscx", "odbscy", "odbsrx", "odbsry")
+  numericFields <- c("osbscx", "osbscy", "osgh", "odbscx", "odbscy", "odgh")
   lapply(textFields, function(field) updateTextInput(session, field, value = patientTable[idx, field]))
   lapply(numericFields, function(field) updateNumericInput(session, field, value = patientTable[idx, field]))
   updateDateInput(session, "dob", value = patientTable$dob[idx])
@@ -114,8 +112,8 @@ deletePatient <- function(idx, patientTable) {
 # clear all data from fields
 clearPatientFields <- function(session) {
   textFields <- c("id", "name", "surname", "type",
-                  "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osbsrx", "osbsry", "osdiagnostic", "oscomments",
-                  "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odbsrx", "odbsry", "oddiagnostic", "odcomments")
+                  "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osgh", "osdiagnostic", "oscomments",
+                  "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odgh", "oddiagnostic", "odcomments")
   lapply(textFields, function(field) updateTextInput(session, field, value = ""))
   updateDateInput(session, "dob")
   updateRadioButtons(session, "gender", choices = c("F", "M"), selected = character(), inline = TRUE)
@@ -127,4 +125,5 @@ selectPatient <- function(idx, patientTable)
               age = getPatientAge(patientTable$dob[idx], Sys.Date()),
               gender = patientTable$gender[idx], type = patientTable$type[idx],
               osbscx = patientTable$osbscx[idx], osbscy = patientTable$osbscy[idx],
-              odbscx = patientTable$odbscx[idx], odbscy = patientTable$odbscy[idx]))
+              odbscx = patientTable$odbscx[idx], odbscy = patientTable$odbscy[idx],
+              osgh = patientTable$osgh[idx], odgh = patientTable$odgh[idx]))

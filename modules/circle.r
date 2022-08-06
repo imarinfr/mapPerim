@@ -392,10 +392,18 @@ circle <- function(input, output, session) {
   }
   finishHeightRun <- function() {
     mgh <- mean(getMeanNormalSensitivity(locs(), patient()$age))
-    gh <- round(tail(res$th, 1) - mgh, 1)
+    rp <- runParams()
+    rp$gh <- round(tail(res$th, 1) - mgh, 1)
+    runParams(rp)
+    # save test once finished
+    if(runParams()$eye == "R")
+      patientTable$odgh[which(patientTable$id == patient()$id)] <<- rp$gh
+    else
+      patientTable$osgh[which(patientTable$id == patient()$id)] <<- rp$gh
+    save(patientTable, file = "config/patientdb.rda")
     infoMessage(paste("The ZEST returned a sensitivity of", round(tail(res$th, 1), 1),
-                      "dB, so the estimated height is", gh, "dB"))
-    updateNumericInput("gh", session = session, value = gh)
+                      "dB, so the estimated height is", rp$gh, "dB.\nPatient's record updated."))
+    updateNumericInput("gh", session = session, value = rp$gh)
   }
   saveResults <- function() {
     systime  <- Sys.time()

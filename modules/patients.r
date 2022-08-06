@@ -13,7 +13,7 @@ patientsUI <- function(id) {
     ),
     fluidRow(
       column(3, align = "center", hidden(dateInput(ns("dob"), "Date of Birth", format = "yyyy-mm-dd"))),
-      column(2, align = "center", hidden(textInput(ns("type"), "Type"))),
+      column(2, align = "center", hidden(textInput(ns("type"), "Group"))),
       column(2, align = "center", hidden(radioButtons(ns("gender"), "Gender", choices = c("F", "M"), selected = character(0), inline = TRUE)))
     ),
     fluidRow(
@@ -27,13 +27,9 @@ patientsUI <- function(id) {
           column(4, align = "center", hidden(textInput(ns("osoverrx"), "Over-Rx")))
         ),
         fluidRow(
-          column(12, align = "center", hidden(htmlOutput(ns("osbs"))))
-        ),
-        fluidRow(
-          column(3, align = "center", hidden(numericInput(ns("osbscx"), "Center x", value = 15))),
-          column(3, align = "center", hidden(numericInput(ns("osbscy"), "y", value = 3))),
-          column(3, align = "center", hidden(numericInput(ns("osbsrx"), "Radius x", value = 15))),
-          column(3, align = "center", hidden(numericInput(ns("osbsry"), "y", value = 3)))
+          column(4, align = "center", hidden(numericInput(ns("osbscx"), "BS x", value = 15))),
+          column(4, align = "center", hidden(numericInput(ns("osbscy"), "BS y", value = 3))),
+          column(4, align = "center", hidden(numericInput(ns("osgh"), "GH", value = 0)))
         ),
         fluidRow(
           column(12, align = "center", hidden(textInput(ns("osdiagnostic"), "Diagnostic")))
@@ -52,13 +48,9 @@ patientsUI <- function(id) {
           column(4, align = "center", hidden(textInput(ns("odoverrx"), "Over-Rx")))
         ),
         fluidRow(
-          column(12, align = "center", hidden(htmlOutput(ns("odbs"))))
-        ),
-        fluidRow(
-          column(3, align = "center", hidden(numericInput(ns("odbscx"), "Center x", value = 15))),
-          column(3, align = "center", hidden(numericInput(ns("odbscy"), "y", value = -3))),
-          column(3, align = "center", hidden(numericInput(ns("odbsrx"), "Radius x", value = 15))),
-          column(3, align = "center", hidden(numericInput(ns("odbsry"), "y", value = -3)))
+          column(4, align = "center", hidden(numericInput(ns("odbscx"), "BS x", value = 15))),
+          column(4, align = "center", hidden(numericInput(ns("odbscy"), "BS y", value = -3))),
+          column(4, align = "center", hidden(numericInput(ns("odgh"), "GH", value = 0)))
         ),
         fluidRow(
           column(12, align = "center", hidden(textInput(ns("oddiagnostic"), "Diagnostic:")))
@@ -86,8 +78,6 @@ patients <- function(input, output, session) {
   output$patientdb  <- renderDataTable(patientOut())
   output$osdata <- renderText("<h5><b>Left eye</b></h>")
   output$oddata <- renderText("<h5><b>Right eye</b></h>")
-  output$osbs <- renderText("<h5><b>Blind spot</b></h>")
-  output$odbs <- renderText("<h5><b>Blind spot</b></h>")
   ########
   # Events
   ########
@@ -102,7 +92,8 @@ patients <- function(input, output, session) {
       fillPatientFields(session, input$patientdb_rows_selected, patientTable)
       patient(selectPatient(input$patientdb_rows_selected, patientTable))
       rp <- runParams()
-      rp$bs = data.frame(x = patient()$odbscx, y = patient()$odbscy)
+      rp$bs <- data.frame(x = patient()$odbscx, y = patient()$odbscy)
+      rp$gh <- patient()$odgh
       runParams(rp)
     } else {
       disable("delPatient")

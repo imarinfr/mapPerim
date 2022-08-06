@@ -47,10 +47,16 @@ report <- function(input, output, session) {
   observe({
     if(rsel()) {
       results <- getResults(reports[input$records_rows_selected,])
+      if(results$record$testType == "map")
+        showModal(modalDialog(title = "Report generation", "Doing the thing", footer = NULL))
+      if(input$type == "map") {
+        locs(processScotomata(results$record, results$locs))
+        results$record$nscotomata <- length(unique(locs()$scotoma[locs()$scotoma > 0]))
+      } else locs(results$locs)
       record(results$record)
       res(results$res)
-      locs(results$locs)
       enable("genpdf")
+      if(results$record$testType == "map") removeModal()
     } else {
       record(NULL)
       res(NULL)

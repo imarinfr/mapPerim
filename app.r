@@ -12,6 +12,7 @@ library(future)
 library(promises)
 library(spatstat.geom)
 library(visualFields)
+library(alphahull)
 # prepare to run processes in parallel
 plan(multisession, split = TRUE)
 # remove all threads at the end of all things

@@ -29,12 +29,12 @@ infoMessage <- function(txt) {
 # init selected patient
 initPatient <- function()
   return(list(id = NA, name = NA, surname = NA, age = NA, gender = NA, type = NA,
-              osbscx = NA, osbscy = NA, odbscx = NA, odbscy = NA))
+              osbscx = NA, osbscy = NA, osgh = NA, odbscx = NA, odbscy = NA, odgh = NA))
 # init run parameters patient
 initRunParams <- function()
   return(list(eye = "R", bs = data.frame(x = 15, y = -3),
               prl = data.frame(x = 0, y = 0),
-              onh = data.frame(x = 15, y = -3)))
+              onh = data.frame(x = 15, y = -3), gh = 0))
 # get patient's age
 getPatientAge <- function(dob, date) {
   dob  <- as.POSIXlt(dob)
@@ -157,12 +157,14 @@ parseInitResults <- function(patient, received) {
   eye <- ifelse(onh$x >= 0, "R", "L")
   if(eye == "R") {
     bs <- data.frame(x = patient$odbscx, y = patient$odbscy)
+    gh <- patient$odgh
   } else {
     bs <- data.frame(x = patient$osbscx, y = patient$osbscy)
     prl$x <- -prl$x
     onh$x <- -onh$x
+    gh <- patient$osgh
   }
-  return(list(eye = eye, bs = bs, prl = prl, onh = onh))
+  return(list(eye = eye, bs = bs, prl = prl, onh = onh, gh = gh))
 }
 parsePatientOutput <- function(patient) {
   if(is.na(patient$id)) txt <- errortxt("Please select a patient first")
@@ -182,6 +184,7 @@ parseRunParams <- function(runParams) {
       txt <- paste0("<strong>Eye:</strong> Right</br>")
     else
       txt <- paste0("<strong>Eye:</strong> Left</br>")
+    txt <- paste0(txt, " <strong>GH:</strong> ",  round(runParams$gh, 1), "</br>")
     txt <- paste0(txt, " <strong>PRL:</strong> (",  round(runParams$prl$x, 1), ", ", round(runParams$prl$y, 1), ")</br>")
     txt <- paste0(txt, " <strong>ONH:</strong> (",  round(runParams$onh$x, 1), ", ", round(runParams$onh$y, 1), ")</br>")
     txt <- paste0(txt, " <strong>Blind spot:</strong> (",  round(runParams$bs$x, 1), ", ", round(runParams$bs$y, 1), ")")
@@ -312,15 +315,18 @@ templatePlotCircle <- function(eye, bscx, bscy, xlim = c(-5, 30), ylim = c(-20, 
 # plot template for map, depth, and kinetic perimetry
 templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
                             xlim = c(-30, 30), ylim = c(-30, 30),
-                            expf = 1.05, lty = 1, lwd = 1,
+                            expf = 1.05, lty = 1, lwd = 1, ltyBdry = 2,
                             bg = "white", ps = 9, linCol = "lightgray",
                             ellipseColor = "gray92", new = FALSE) {
   rad <- 1.5
   par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
-  bs <- owin(poly = innerHull(bscx, bscy))
+  bshull <- innerHull(bscx, bscy)
   if(eye == "L") {
-    bs <- affine(bs, mat = diag(c(-1, 1)), vec = c(2 * bscx, 0))
+    bscx <- -bscx
     xlim <- -xlim[2:1]
+    bshull$x <- -bshull$x
+    bshull$x <- bshull$x[length(bshull$x):1]
+    bshull$y <- bshull$y[length(bshull$x):1]
   }
   r <- 30
   plot(0, 0, typ = "n", xlim = expf * xlim, ylim = expf * ylim, asp = 1,
@@ -346,11 +352,11 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
     lines(x, y, col = linCol, lty = lty, lwd = lwd)
     l <- l + 10
   }
-  plot(bs, add = TRUE, col = ellipseColor, border = ellipseColor)
+  plot(owin(poly = bshull), add = TRUE, col = ellipseColor, border = ellipseColor)
   # adaptive test limits
   if(!is.null(rmin))
     plot(intersect.owin(setminus.owin(owin(poly = circularHull(bscx, bscy, rmax + OFFSET)),
                                       owin(poly = circularHull(bscx, bscy, rmin - OFFSET))),
                         owin(xrange = c(xmin - OFFSET, xmax + OFFSET),
-                             yrange = c(ymin - OFFSET, ymax + OFFSET))), add = TRUE, lty = 3)
+                             yrange = c(ymin - OFFSET, ymax + OFFSET))), add = TRUE, lty = ltyBdry)
 }
