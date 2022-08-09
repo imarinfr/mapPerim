@@ -12,6 +12,11 @@ initAlgorithmMap <- function(subj, prior, nreps, resolution, extent, score, size
   alg$r <- priorPaths$r
   alg$paths <- priorPaths$paths
   if(length(alg$paths) == 0) return(NULL)
+  if(subj$eye == "L") {
+    xmin2 <- xmin
+    xmin <- -xmax
+    xmax <- -xmin2
+  }
   alg$locs <- buildSpace(subj$bscx, subj$bscy, rmin, rmax, xmin, xmax, ymin, ymax, resolution)
   if(is.null(alg$locs)) return(NULL)
   alg$tiles <- lapply(1:nrow(alg$locs), function(i)
@@ -180,16 +185,16 @@ prepareToSaveMap <- function(alg, appParams, runParams, tracking, tdate, ttime, 
                     machine = appParams$machine, priorType = alg$subj$testType,
                     priorDate = alg$subj$date, priorTime = alg$subj$time,
                     age = alg$subj$age, gh = alg$subj$gh, dbOffset = alg$subj$dbOffset,
-                    type = alg$subj$type, nreps = alg$nreps, rmin = alg$rmin, rmax = alg$rmax,
+                    type = alg$subj$type, nstages = NA, nregions = NA, nscotomata = NA,
+                    nreps = alg$nreps, rmin = alg$rmin, rmax = alg$rmax,
                     xmin = alg$xmin, xmax = alg$xmax, ymin = alg$ymin, ymax = alg$ymax,
                     score = alg$score, resolution = alg$resolution, extent = alg$extent,
-                    presTime = appParams$presTime, respWin = appParams$respWin, tracking = tracking,
-                    prlx = runParams$prl$x, prly = runParams$prl$y,
+                    presTime = appParams$presTime, respWin = appParams$respWin,
+                    tracking = tracking, prlx = runParams$prl$x, prly = runParams$prl$y,
                     onhx = runParams$onh$x, onhy = runParams$onh$y,
-                    bscx = alg$subj$bscx, bscy = alg$subj$bscy,
-                    nstages = NA, nregions = NA, nscotomata = NA, npres = NA, 
-                    respTimeMean = NA, respTimeSd = NA,
-                    duration = NA, pause = NA, comments = comments)
+                    bscx = alg$subj$bscx, bscy = alg$subj$bscy, npres = NA, 
+                    respTimeMean = NA, respTimeSd = NA, duration = NA, pause = NA,
+                    comments = comments)
   # test and pause time
   dat$duration <- secsToMins(alg$res$tt[length(alg$res$tt)])
   dat$pause <- secsToMins(alg$res$tp[length(alg$res$tp)])

@@ -1,6 +1,6 @@
 source("modules/serverUtils.r", local = TRUE)
 source("modules/kineticRoutines.r", local = TRUE)
-source("modules/spatUtils.r", local = TRUE) # TODO: I think I need it here to send parameters and handle path generation from here
+
 # test server
 server <- future({
   set.seed(Sys.time())
@@ -55,22 +55,24 @@ server <- future({
     # OPI scotoma kinetic init
     ##########################
     if(cmd == "opiKineticInit") {
+      print("here")
       res <- tryCatch({
         while(ShinySender$empty()) Sys.sleep(0.1)
-        locs <- receiveKineticLocs(ShinySender$pop()$message)
-        if(!is.null(locs)) {
-          setup <- kineticSetup(appParams, pars, locs)
+        paths <- receiveKineticPaths(ShinySender$pop()$message)
+        if(!is.null(paths)) {
+          setup <- kineticSetup(appParams, pars, paths)
           states <- setup$states
           settings <- setup$settings
+          settings <- NULL
           if(!is.null(settings))
             res <- NULL
           else
             res <- "Wrong test settings"
         } else
-          res <- "Failed to receive test locations"
+          res <- "Failed to receive paths for kinetic testing"
       }, error = function(e) e$message)
       if(is.null(res)) {
-        ShinyReceiver$push("OK", "OPI server: test locations and settings ready")
+        ShinyReceiver$push("OK", "OPI server: test paths and settings ready")
       } else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
     }
@@ -102,7 +104,7 @@ globals = list(appParams = appParams,
                ShinyReceiver = ShinyReceiver,
                parseMessage = parseMessage,
                returnInitResults = returnInitResults,
-               receiveKineticLocs = receiveKineticLocs,
+               receiveKineticPaths = receiveKineticPaths,
                kineticSetup = kineticSetup,
                kineticStep = kineticStep,
                returnKineticResults = returnKineticResults),

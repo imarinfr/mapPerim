@@ -247,31 +247,26 @@ alphaHull <- function(xy) {
 }
 # returns the minimum and maximum boundary points of the scotoma
 boundaryFits <- function(xy, bscx, bscy, resolution) {
-  fit <- jfit(xy, bscx, bscy, 0) # fit the middle scotoma path
+  fitmid <- jfit(xy, bscx, bscy, 0) # fit the middle scotoma path
   if(nrow(xy) < MINFITPOINTS) {
-    fitmin <- defaultFit(xy, bscx, bscy, fit, -DPHI)
-    fitmax <- defaultFit(xy, bscx, bscy, fit, DPHI)
+    fitmin <- defaultFit(xy, bscx, bscy, fitmid, -DPHI)
+    fitmax <- defaultFit(xy, bscx, bscy, fitmid, DPHI)
   } else {
     # find the indices of the locations forming part of the alpha hull
     idxhull <- alphaHull(xy)
-    minbdry <- which(fit$diff[idxhull] < 0)
-    maxbdry <- which(fit$diff[idxhull] > 0)
+    minbdry <- which(fitmid$diff[idxhull] < 0)
+    maxbdry <- which(fitmid$diff[idxhull] > 0)
     xymin <- xy[idxhull[minbdry],]
     xymax <- xy[idxhull[maxbdry],]
     if(nrow(xymin) < MINFITPOINTS)
-      fitmin <- defaultFit(xymin, bscx, bscy, fit, -DPHI)
+      fitmin <- defaultFit(xymin, bscx, bscy, fitmid, -DPHI)
     else
-      fitmin <- jfit(xymin, bscx, bscy, fit$phi0)
+      fitmin <- jfit(xymin, bscx, bscy, fitmid$phi0)
     if(nrow(xymax) < MINFITPOINTS)
-      fitmax <- defaultFit(xymax, bscx, bscy, fit, DPHI)
+      fitmax <- defaultFit(xymax, bscx, bscy, fitmid, DPHI)
     else
-      fitmax <- jfit(xymax, bscx, bscy, fit$phi0)
+      fitmax <- jfit(xymax, bscx, bscy, fitmid$phi0)
   }
-  # derive mid path
-  fitmid <- list(phi0 = (fitmin$phi0 + fitmax$phi0) / 2, sl = (fitmin$sl + fitmax$sl) / 2)
-  fitmid$rmax <- zeroCross(fitmid$phi0, fitmid$sl, bscy)
-  rphi <- jpolar(xy)
-  fitmid$diff <- rphi$phi - (fitmid$phi0 + fitmid$sl * rphi$r)
   return(list(fitmin = fitmin, fitmid = fitmid, fitmax = fitmax))
 }
 # Build a polygon delimiting the scotoma
@@ -339,29 +334,6 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
               mid = midpath, midnorm = normal(midpath),
               max = maxpath, maxnorm = normal(maxpath),
               fits = fits, poly = scotomaPolygon(minpath, maxpath, bscx, bscy)))
-}
-# find the intersection between a normal and an edge
-edgeIntersect <- function(xyn, edge, type) { # TODO is this being used at all?
-  sl <- xyn$ny / xyn$nx
-  int <- xyn$y - sl * xyn$x
-  fn <- function(d) 
-    return(polar(modcart(data.frame(x = xyn$x + d * xyn$nx,
-                                    y = xyn$y + d * xyn$ny))))
-  d <- function(dist) {
-    rphi <- fn(dist)
-    dif <- edge$int + edge$sl * rphi$r - rphi$phi
-    return(ifelse(abs(dif) < 180, dif, sign(dif) * (abs(dif) - 360)))
-  }
-  dsearch <- 0:10
-  if(type == "max") s <- 1 # sign
-  else s<- -1
-  idx <- which(diff(sign(d(s * dsearch))) != 0)
-  if(length(idx) == 0) return(NA)
-  idx <- idx[1]
-  dsearch <- seq(dsearch[idx], dsearch[idx + 1], by = 0.1)
-  idx <- which(diff(sign(d(s * dsearch))) != 0)[1]
-  dsearch <- seq(dsearch[idx], dsearch[idx + 1], by = 0.01)
-  return(s * dsearch[which.min(abs(d(s * dsearch)))])
 }
 # returns a polygon delimiting the region for each scotoma
 extendScotoma <- function(locs, path, bscx, bscy, rmax, resolution, extent) {

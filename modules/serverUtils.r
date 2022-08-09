@@ -97,7 +97,7 @@ parseMessage <- function(msg, appParams) {
   }
   # Scotoma kinetic perimetry
   if(cmd == "opiKineticInit") {
-    if(length(msg) != 3) return(NULL)
+    if(length(msg) != 2) return(NULL)
     pars <- opiKineticInitParams(msg)
   }
   if(cmd == "opiKineticStepRun") if(length(msg) != 1) return(NULL)
@@ -176,7 +176,7 @@ opiDepthCatchTrialParams <- function(msg)
               size = as.numeric(msg[4]), db = as.numeric(msg[5])))
 # OPI circle perimetry parameters
 opiKineticInitParams <- function(msg)
-  return(list(eye = msg[2], nreps = as.numeric(msg[3]))) # TODO
+  return(list(eye = msg[2]))
 # prior PMF
 prior_pmf <- function(domain, m, s) {
   pmf <- dnorm(domain, m, sd = s)

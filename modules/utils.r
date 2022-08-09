@@ -140,7 +140,7 @@ falseNegativePars <- function(locs, res, eye) {
     res$db[i] <- min(res$level[which(res$x == ur$x[i] & res$y == ur$y[i])])
   res <- unique(res[,c("x", "y", "db")])
   idx <- sample(1:nrow(res), 1)
-  db <- ifelse(res$db[idx] < 5, 0, res$db[idx] - 5) # TODO criterion. So far, I subtract 5 db
+  db <- ifelse(res$db[idx] < 5, 0, res$db[idx] - 5)
   x <- res$x[idx]
   y <- res$y[idx]
   if(eye == "L") locs$x <- -locs$x
@@ -354,9 +354,9 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
   }
   plot(owin(poly = bshull), add = TRUE, col = ellipseColor, border = ellipseColor)
   # adaptive test limits
-  if(!is.null(rmin))
-    plot(intersect.owin(setminus.owin(owin(poly = circularHull(bscx, bscy, rmax + OFFSET)),
-                                      owin(poly = circularHull(bscx, bscy, rmin - OFFSET))),
-                        owin(xrange = c(xmin - OFFSET, xmax + OFFSET),
-                             yrange = c(ymin - OFFSET, ymax + OFFSET))), add = TRUE, lty = ltyBdry)
+
+  plot(intersect.owin(setminus.owin(owin(poly = circularHull(bscx, bscy, rmax + OFFSET)),
+                                    owin(poly = circularHull(bscx, bscy, rmin - OFFSET))),
+                      owin(xrange = c(xmin - OFFSET, xmax + OFFSET),
+                           yrange = c(ymin - OFFSET, ymax + OFFSET))), add = TRUE, lty = ltyBdry)
 }

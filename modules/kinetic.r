@@ -1,7 +1,7 @@
 kineticUI <- function(id) {
   ns <- NS(id)
   targets <- list("Point" = 0, "Square" = 1)
-  type <- list("Normal to path" = 0, "Follow path" = 1)
+  type <- list("Normal to path" = "normals", "Follow edges" = "edges")
   tagList(
     fluidRow(
       column(7,
@@ -23,7 +23,7 @@ kineticUI <- function(id) {
               column(6, numericInput(ns("size"), "Size", value = 0.43))
             ),
             fluidRow(
-              column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 1)),
+              column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 0)),
               column(6, hidden(numericInput(ns("resolution"), "Res (\u00B0)", value = 2))),
               column(6, hidden(numericInput(ns("offset"), "Offset (\u00B0)", value = 0)))
             )
@@ -43,7 +43,7 @@ kineticUI <- function(id) {
     ),
     fluidRow(
       column(2, numericInput(ns("rmin"), "R min", value = 6)),
-      column(2, numericInput(ns("rmax"), "R max", value = 30)),
+      column(2, numericInput(ns("rmax"), "R max", value = 60)),
       column(2, numericInput(ns("xmin"), "X min", value = -30)),
       column(2, numericInput(ns("xmax"), "X max", value = 30)),
       column(2, numericInput(ns("ymin"), "Y min", value = -30)),
@@ -136,6 +136,9 @@ kinetic <- function(input, output, session) {
       }
     } else selectRows(priorTestsProxy, row)
   }) %>% bindEvent(tsel(), ignoreInit = TRUE)
+  observe({
+    disable("speed")
+  }) %>% bindEvent(input$speed)
   # change resolution, boundary parameters, etc
   observe({
     if(tsel()) fillPars()
@@ -169,12 +172,13 @@ kinetic <- function(input, output, session) {
   }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   # type of kinetic perimetry
   observe({
-    if(input$type == 0) {
+    if(input$type == "normals") {
       hide("offset")
       show("resolution")
     } else {
       hide("resolution")
       show("offset")
+      disable("offset")
     }
     if(tsel()) fillPars()
   }) %>% bindEvent(input$type)
@@ -300,8 +304,9 @@ kinetic <- function(input, output, session) {
   }) %>% bindEvent(input$kinetic, ignoreInit = TRUE)
   # if OK to start kinetic perimetry
   observe({
-    statement <- paste("opiKineticInit", runParams()$eye, input$db)
+    statement <- paste("opiKineticInit", runParams()$eye)
     ShinySender$push(title = "opiStatement", message = statement)
+    sendPathsKinetic(alg()$kinetic)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
@@ -393,16 +398,21 @@ kinetic <- function(input, output, session) {
   ##########
   # Routines
   ##########
-  fillPars <- function() { # TODO
-    showModal(modalDialog(title = "Kinetic perimetry initialization", "Selecting initial test locations", footer = NULL))
+  fillPars <- function() {
+    showModal(modalDialog(title = "Kinetic perimetry initialization", "Calculating paths", footer = NULL))
     alg(initAlgorithmKinetic(priorsTable[row,], input$prior, input$type, input$speed,
                               input$resolution, input$offset, input$score, input$size,
                               input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
+    pars <- runParams()
+    pars$eye <- priorsTable$eye[row]
+    priorsTable$bscx[row]
+    pars$bs <- data.frame(x = priorsTable$bscx[row], y = priorsTable$bscy[row])
+    runParams(pars)
     removeModal()
     if(is.null(alg)) {
-      disableElements("depth")
-      errorMessage("No test regions found")
-    } else if(opiInitialized()) enableElements("depth")
+      disableElements("kinetic")
+      errorMessage("No test paths obtained")
+    } else if(opiInitialized()) enableElements("kinetic")
   }
   initRunVariables <- function() {
     resTrial(NA) # to force refresh

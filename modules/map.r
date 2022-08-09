@@ -42,7 +42,7 @@ mapUI <- function(id) {
     ),
     fluidRow(
       column(2, numericInput(ns("rmin"), "R min", value = 6)),
-      column(2, numericInput(ns("rmax"), "R max", value = 30)),
+      column(2, numericInput(ns("rmax"), "R max", value = 60)),
       column(2, numericInput(ns("xmin"), "X min", value = -30)),
       column(2, numericInput(ns("xmax"), "X max", value = 30)),
       column(2, numericInput(ns("ymin"), "Y min", value = -30)),
@@ -88,6 +88,7 @@ map <- function(input, output, session) {
   alg <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
+  systime <- NA
   #########
   # Outputs
   #########
@@ -175,11 +176,34 @@ map <- function(input, output, session) {
     if(state == "run") { # run trial
       runStep()
       state <<- "read"
-    } else { # read results
-      getTrialResults()
-      state <<- "run"
+    } else if(state == "read"){ # read results
+      if(getTrialResults()) {
+        showModal(modalDialog(
+          title = paste("Adpative algorithm update", runParams()$eye),
+          "Results saved. 'Continue' or 'Stop'?",
+          footer = tagList(actionButton(ns("nextOK"), "Continue"),
+                           actionButton(ns("nextCancel"), "Stop"))))
+        state <<- "iddle"
+      }
+      if(state != "iddle") state <<- "run"
     }
   })
+  # if OK to start map perimetry
+  observe({
+    txt <- paste("Selecting test locations for stage ", alg()$stage + 1)
+    showModal(modalDialog(title = "Adpative algorithm update", txt, footer = NULL))
+    if(nextStage()) state <<- "run"
+    else { # if entirely done, then flag finished
+      running <<- FALSE
+      finished(TRUE)
+    }
+    removeModal()
+  }) %>% bindEvent(input$nextOK, ignoreInit = TRUE)
+  # stop map perimetry before next stage
+  observe({
+    running <<- FALSE
+    finished(TRUE)
+  }) %>% bindEvent(input$nextCancel, ignoreInit = TRUE)
   # pause test halfway through
   observe({
     running <<- !running
@@ -276,7 +300,7 @@ map <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       showModal(modalDialog(
         title = paste("Start the scotoma mapping perimetry in eye", runParams()$eye),
-        "Press 'Yes' when ready or 'Cancel'",
+        "Press 'Start' when ready or 'Cancel'",
         footer = tagList(actionButton(ns("mapOK"), "Start"),
                          actionButton(ns("mapCancel"), "Cancel"))
       ))
@@ -341,10 +365,10 @@ map <- function(input, output, session) {
   }) %>% bindEvent(finished(), ignoreInit = TRUE)
   # save results
   observe({
-    saveResults()
+    saveResults(input$comments)
     newReports(TRUE)
     newMaps(TRUE)
-    msg("Results have been saved")
+    msg("Test finished. Results succesfully saved")
     removeModal()
   }) %>% bindEvent(input$save, ignoreInit = TRUE)
   ##################
@@ -356,16 +380,15 @@ map <- function(input, output, session) {
   # get results from the trial and return if done
   getTrialResults <- function() {
     resTrial(readResults())
-    if(!is.null(resTrial()))
-      if(allDone(alg()$locs)) {
-        txt <- paste("Selecting test locations for stage ", alg()$stage + 1)
-        showModal(modalDialog(title = "Adpative algorithm update", txt, footer = NULL))
-        if(nextStage() && allDone(alg()$locs)) { # we are done
-            running <<- FALSE
-            finished(TRUE)
-        }
-        removeModal()
-      }
+    if(!is.null(resTrial()) && allDone(alg()$locs)) {
+      txt <- paste("Stage", alg()$stage, "finished. Saving interim results")
+      showModal(modalDialog(title = "Adpative algorithm update", txt, footer = NULL))
+      saveResults("Interimn results. Test crashed or was finished by operator", savepdf = FALSE)
+      newReports(TRUE)
+      newMaps(TRUE)
+      return(TRUE)
+    }
+    return(FALSE)
   }
   # read results
   readResults <- function() {
@@ -415,6 +438,7 @@ map <- function(input, output, session) {
     resTrial(NA) # to force refresh
     resTrial(NULL)
     state <<- "run"
+    systime <<- Sys.time()
     finished(FALSE)
     # reset time counters
     tp0 <<- tt <<- tp <<- 0
@@ -449,7 +473,7 @@ map <- function(input, output, session) {
     # select locations inside the projected scotoma
     locs$stage[locs$region > 0 & locs$stage == 0] <- stage
     idx <- which(locs$stage == stage)
-    if(length(idx) == 0 ) return(TRUE) # if no new locations, then return
+    if(length(idx) == 0 ) return(FALSE) # if no new locations, then return no new stage
     aa$locs[idx,] <- locs[idx,]
     # if new test locations, then send them to server
     statement <- paste("opiMapOpenNewLocs")
@@ -464,12 +488,10 @@ map <- function(input, output, session) {
       msg(paste("Stage ", stage, " for mapping perimetry started for eye", runParams()$eye))
       return(TRUE)
     } else msg(errortxt(msgtxt$message))
-    return(FALSE) # something went wrong
   }
-  saveResults <- function() {
-    systime  <- Sys.time()
-    tdate    <- format(systime, "%Y-%m-%d")
-    ttime    <- format(systime, "%H:%M:%S")
+  saveResults <- function(comments, savepdf = TRUE) {
+    tdate <- format(systime, "%Y-%m-%d")
+    ttime <- format(systime, "%H:%M:%S")
     # if patient folder does not exist, then create
     dir.create("results/", showWarnings = FALSE) # create directories if they do not exist
     dir.create(paste0("results/logs/"), showWarnings = FALSE)
@@ -479,16 +501,19 @@ map <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    datsave <- dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking,
-                                       tdate, ttime, input$comments)
+    dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking, tdate, ttime, comments)
     # if file exist, append result
-    if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
+    if(file.exists(fname)) datsave <- read.csv(file = fname, colClasses = "character")
+    if(tail(datsave$id, 1) == dat$id && tail(datsave$eye, 1) == dat$eye &&
+       tail(datsave$date, 1) == tdate && tail(datsave$time, 1) == ttime)
+      datsave[nrow(datsave), 14:ncol(datsave)] <- dat[1, 14:ncol(datsave)]
+      else datsave <- rbind(datsave, dat)
     # save test results for the patient and generate pdf
     write.csv(alg()$res, file = fnamelog, row.names = FALSE)
     locs <- scotomata(alg()$locs, alg()$subj$bscx, alg()$subj$bscy, alg()$tiles)
     locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
     write.csv(locs[locs$region > 0, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
     write.csv(datsave, file = fname, row.names = FALSE)
-    savePDF(fnamePdf, dat, locs, alg()$res)
+    if(savepdf) savePDF(fnamePdf, dat, locs, alg()$res)
   }
 }
