@@ -127,7 +127,7 @@ renderResultsCircle <- function(trialRes, res, npoints, runType) {
   }
   if(is.null(res)) {
     rtsd <- rtm <- ""
-    nfinished <- npres <- nseen <- fp <- fpt <- fpp <- fn <- fnt <- fnp <- 0
+    nfinished <- npres <- nseen <- 0
     tttxt <- tptxt <- "00:00"
   } else {
     npres <- length(res$seen)

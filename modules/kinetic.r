@@ -1,7 +1,7 @@
 kineticUI <- function(id) {
   ns <- NS(id)
   targets <- list("Point" = 0, "Square" = 1)
-  type <- list("Normal to path" = "normals", "Follow edges" = "edges")
+  mode <- list("Normal to path" = "normals", "Follow edges" = "edges")
   tagList(
     fluidRow(
       column(7,
@@ -16,7 +16,7 @@ kineticUI <- function(id) {
               column(5, numericInput(ns("ddb"), "\u0394dB", value = 5))
             ),
             fluidRow(
-              column(12, selectInput(ns("type"), "Type", choices = type, selected = 0))
+              column(12, selectInput(ns("mode"), "Mode", choices = mode, selected = 0))
             ),
             fluidRow(
               column(6, numericInput(ns("score"), "Score", value = 2)),
@@ -86,7 +86,6 @@ kinetic <- function(input, output, session) {
   running <- FALSE
   finished <- reactiveVal(FALSE)
   state <- NA
-  res <- NULL
   alg <- reactiveVal(NULL)
   # define routine to initialized all run control variables
   tp0 <- tt <- tp <- tt0 <- NULL
@@ -99,7 +98,7 @@ kinetic <- function(input, output, session) {
   output$msgconn <- renderText(msg())
   output$plotres <- renderPlot(plotKinetic(alg(), runParams(), input$rmin, input$rmax,
                                            input$xmin, input$xmax, input$ymin, input$ymax))
-  output$textres <- renderUI(renderResultsKinetic(resTrial(), res))
+  output$textres <- renderUI(renderResultsKinetic(resTrial(), alg()))
   #########################
   # select prior tests data
   #########################
@@ -170,9 +169,9 @@ kinetic <- function(input, output, session) {
   observe({
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
-  # type of kinetic perimetry
+  # kinetic perimetry mode
   observe({
-    if(input$type == "normals") {
+    if(input$mode == "normals") {
       hide("offset")
       show("resolution")
     } else {
@@ -181,7 +180,7 @@ kinetic <- function(input, output, session) {
       disable("offset")
     }
     if(tsel()) fillPars()
-  }) %>% bindEvent(input$type)
+  }) %>% bindEvent(input$mode)
   ##############
   # main control
   ##############
@@ -190,7 +189,7 @@ kinetic <- function(input, output, session) {
     invalidateLater(100)
     req(running)
     if(state == "run") { # run trial
-      runStep(runType)
+      runStep()
       state <<- "read"
     } else { # read results
       getTrialResults()
@@ -306,14 +305,14 @@ kinetic <- function(input, output, session) {
   observe({
     statement <- paste("opiKineticInit", runParams()$eye)
     ShinySender$push(title = "opiStatement", message = statement)
-    sendPathsKinetic(alg()$kinetic)
+    sendKineticLocs(alg()$locs)
+    sendKineticPaths(alg()$kinetic)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
       disableKineticRunElements()
       enableElements(c("pause", "stop"))
       msg(paste("Running scotoma kinetic perimetry for eye", runParams()$eye))
-      runType <<- "H"
       initRunVariables()
       running <<- TRUE
     } else msg(errortxt(msgtxt$message))
@@ -323,9 +322,7 @@ kinetic <- function(input, output, session) {
   # cancel kinetic perimetry
   observe({
     msgtxt <- setBackground(appParams$machine, 0, 0, input$target, input$tracking)
-    if(msgtxt$title != "OK") {
-      msg(errortxt(msgtxt$message))
-    }
+    if(msgtxt$title != "OK") msg(errortxt(msgtxt$message))
     msg("Scotoma kinetic perimetry cancelled")
     removeModal()
     Sys.sleep(0.5)
@@ -344,7 +341,7 @@ kinetic <- function(input, output, session) {
     ))
     running <<- FALSE
     finished(FALSE)
-    enableKineticeRunElements()
+    enableKineticRunElements()
     disableElements(c("pause", "stop"))
     # signal to the patient that the test has finished by changing the fixation target
     signalEndOfTest(appParams$machine)
@@ -362,16 +359,14 @@ kinetic <- function(input, output, session) {
   # Control routines
   ##################
   # run search step
-  runStep <- function(type)
+  runStep <- function()
     ShinySender$push(title = "opiStatement", message = "opiKineticStepRun")
   # get results from the trial and return if done
   getTrialResults <- function() {
     resTrial(readResults())
-    if(!is.null(resTrial())) {
-      if(resTrial()$done) {
-        running <<- FALSE
-        finished(TRUE)
-      }
+    if(!is.null(resTrial()) && all(alg()$locs$done)) {
+      running <<- FALSE
+      finished(TRUE)
     }
   }
   # read results
@@ -386,13 +381,17 @@ kinetic <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
-      if(length(received) == 9)
-        resReceived <- parseKineticResults(received, tt, tp)
+      if(length(received) == 13)
+        resReceived <- parseResultsKinetic(received, tt, tp)
       else
         msg(errortxt("Wrong number of parameters received"))
-      if(!is.null(resReceived))
-        res(rbind(res(), resReceived))
-    } else  msg(errortxt(msgtxt$message))
+      if(!is.null(resReceived)) {
+        updateLocations(resReceived)
+        aa <- alg()
+        aa$res <- rbind(aa$res, resReceived)
+        alg(aa)
+      }
+    } else msg(errortxt(msgtxt$message))
     return(resReceived)
   }
   ##########
@@ -400,7 +399,7 @@ kinetic <- function(input, output, session) {
   ##########
   fillPars <- function() {
     showModal(modalDialog(title = "Kinetic perimetry initialization", "Calculating paths", footer = NULL))
-    alg(initAlgorithmKinetic(priorsTable[row,], input$prior, input$type, input$speed,
+    alg(initAlgorithmKinetic(priorsTable[row,], input$prior, input$ddb, input$mode, input$speed,
                               input$resolution, input$offset, input$score, input$size,
                               input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
     pars <- runParams()
@@ -422,7 +421,24 @@ kinetic <- function(input, output, session) {
     # reset time counters
     tp0 <<- tt <<- tp <<- 0
     tt0 <<- Sys.time()
-    res <<- NULL
+  }
+  updateLocations <- function(resReceived) {
+    aa <- alg()
+    xini <- resReceived$xini
+    yini <- resReceived$yini
+    xend <- resReceived$xend
+    yend <- resReceived$yend
+    if(runParams()$eye == "L") {
+      xini <- -xini
+      xend <- -xend
+    }
+    idx <- which(aa$locs$xini == xini & aa$locs$yini == yini &
+                   aa$locs$scotoma == resReceived$scotoma &
+                   aa$locs$direction == resReceived$direction)
+    aa$locs$xend[idx] <- xend
+    aa$locs$yend[idx] <- yend
+    aa$locs$done[idx] <- resReceived$done
+    alg(aa)
   }
   saveResults <- function() {
     systime  <- Sys.time()
@@ -437,14 +453,13 @@ kinetic <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    datsave <- dat <- prepareToSaveCircle(patient(), appParams, runParams(), input$nreps, input$gh,
-                                          input$ddb, input$tracking, tdate, ttime, input$comments, res)
+    datsave <- dat <- prepareToSaveKinetic(alg(), appParams, runParams(), input$tracking, tdate, ttime, input$comments)
     # if file exist, append result
     if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
-    write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(alg()[,c("x", "y", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(alg()$res, file = fnamelog, row.names = FALSE)
+    write.csv(alg()$locs[,c("xini", "yini", "xend", "yend", "scotoma", "direction")], file = fnamelocs, row.names = FALSE)
     write.csv(datsave, file = fname, row.names = FALSE)
-    savePDF(fnamePdf, dat, alg(), res)
+    savePDF(fnamePdf, dat, alg()$locs, alg()$res)
   }
 }

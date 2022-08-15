@@ -47,8 +47,10 @@ report <- function(input, output, session) {
   observe({
     if(rsel()) {
       results <- getResults(reports[input$records_rows_selected,])
-      if(results$record$testType == "map")
+      if(results$record$testType == "map") {
+        browser()
         showModal(modalDialog(title = "Report generation", "Doing the thing", footer = NULL))
+      }
       if(input$type == "map") {
         locs(processScotomata(results$record, results$locs))
         results$record$nscotomata <- length(unique(locs()$scotoma[locs()$scotoma > 0]))

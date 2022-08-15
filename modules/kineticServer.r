@@ -55,15 +55,15 @@ server <- future({
     # OPI scotoma kinetic init
     ##########################
     if(cmd == "opiKineticInit") {
-      print("here")
       res <- tryCatch({
+        while(ShinySender$empty()) Sys.sleep(0.1)
+        locs <- receiveKineticLocs(ShinySender$pop()$message)
         while(ShinySender$empty()) Sys.sleep(0.1)
         paths <- receiveKineticPaths(ShinySender$pop()$message)
         if(!is.null(paths)) {
-          setup <- kineticSetup(appParams, pars, paths)
+          setup <- kineticSetup(appParams, pars, locs, paths)
           states <- setup$states
           settings <- setup$settings
-          settings <- NULL
           if(!is.null(settings))
             res <- NULL
           else
@@ -99,11 +99,11 @@ server <- future({
 },
 seed = TRUE,
 globals = list(appParams = appParams,
-               grids = grids,
                ShinySender = ShinySender,
                ShinyReceiver = ShinyReceiver,
                parseMessage = parseMessage,
                returnInitResults = returnInitResults,
+               receiveKineticLocs = receiveKineticLocs,
                receiveKineticPaths = receiveKineticPaths,
                kineticSetup = kineticSetup,
                kineticStep = kineticStep,

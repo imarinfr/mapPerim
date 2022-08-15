@@ -1,19 +1,29 @@
 enableKineticRunElements <- function()
-  enableElements(c("close", "kinetic", "target", "ddb", "type", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
+  enableElements(c("close", "kinetic", "target", "ddb", "mode", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 disableKineticRunElements <- function()
-  disableElements(c("close", "kinetic", "target", "ddb", "type", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "par3", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
+  disableElements(c("close", "kinetic", "target", "ddb", "mode", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "par3", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 # get locations from prior test
-initAlgorithmKinetic <- function(subj, prior, type, speed, resolution, offset, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
+initAlgorithmKinetic <- function(subj, prior, ddb, mode, speed, resolution, offset, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
   priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
   kinetic <- lapply(priorPaths$paths, function(path)
-    testPaths(path, type, subj$eye, subj$bscx, subj$bscy, subj$age, subj$gh - subj$dbOffset,
+    testPaths(path, mode, subj$eye, subj$bscx, subj$bscy, subj$age, subj$gh - subj$dbOffset,
               speed, resolution, offset, size, rmin, rmax, xmin, xmax, ymin, ymax))
+  locs <- do.call(rbind, lapply(1:length(kinetic), function(scotoma) {
+    return(do.call(rbind, lapply(kinetic[[scotoma]], function(kpath) {
+      xymax <- xymin <- NULL
+      if(!is.null(kpath$xymin)) xymin <- data.frame(xini = kpath$xymin$x[1], yini = kpath$xymin$y[1], scotoma = scotoma, direction = "min")
+      if(!is.null(kpath$xymax)) xymax <- data.frame(xini = kpath$xymax$x[1], yini = kpath$xymax$y[1], scotoma = scotoma, direction = "max")
+      return(rbind(xymin, xymax))
+    })))
+  }))
+  locs$yend <- locs$xend <- NA
+  locs$done <- FALSE
   return(list(subj = subj, rmin = rmin, rmax = rmax, xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-              type = type, speed = speed, resolution = resolution, offset = offset, score = score,
-              r = priorPaths$r, paths = priorPaths$paths, kinetic = kinetic, res = data.frame()))
+              ddb = ddb, mode = mode, speed = speed, resolution = resolution, offset = offset, score = score,
+              r = priorPaths$r, paths = priorPaths$paths, kinetic = kinetic, locs = locs, res = data.frame()))
 }
 # generate test paths for kinetic perimetry
-testPaths <- function(path, type, eye, bscx, bscy, age, ddb, speed, resolution,
+testPaths <- function(path, mode, eye, bscx, bscy, age, ddb, speed, resolution,
                       offset, size, rmin, rmax, xmin, xmax, ymin, ymax) {
   kinetic <- NULL
   if(eye == "L") {
@@ -21,7 +31,7 @@ testPaths <- function(path, type, eye, bscx, bscy, age, ddb, speed, resolution,
     xmin <- lims[1]
     xmax <- lims[2]
   }
-  if(type == "normals") { # paths for normal kinetic perimetry
+  if(mode == "normals") { # paths for normal kinetic perimetry
     xyn <- path$midnorm(seq(RMIN + resolution, RMAX, by = resolution))
     xyn <- xyn[withinLimits(xyn, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax),]
     kinetic <- lapply(1:nrow(xyn), function(i)
@@ -41,7 +51,7 @@ withinLimits <- function(xy, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
            (xy$x - bscx)^2 + (xy$y - bscy)^2 <= rmax^2)
 # render normal kinetic path
 normalKineticPath <- function(xyn, age, ddb, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, step, size) {
-  xymax <- xymin <- xyn[1, c("x", "y")]
+  xymax <- xymin <- round(xyn[1, c("x", "y")], 2)
   xymax$size <- xymin$size <- size
   while(TRUE) {
     xynew <- data.frame(x = round(tail(xymin$x, 1) - step * xyn$nx, 2),
@@ -79,7 +89,7 @@ edgeKineticPath <- function(normal, age, ddb, bscx, bscy, rmin, rmax, xmin, xmax
   }
   xy$x <- xy$x + offset * xy$nx
   xy$y <- xy$y + offset * xy$ny
-  xy <- xy[,c("x", "y")]
+  xy <- round(xy[,c("x", "y")], 2)
   xy$size <- size
   while(TRUE) { # infinite loop
     dr <- optimize(function(dr) {
@@ -103,7 +113,13 @@ edgeKineticPath <- function(normal, age, ddb, bscx, bscy, rmin, rmax, xmin, xmax
   return(xy)
 }
 # send locations to server
-sendPathsKinetic <- function(kinetic) {
+sendKineticLocs <- function(locs) {
+  msg <- paste(nrow(locs), paste(c(locs$xini, locs$yini, locs$scotoma, locs$direction),
+                                 collapse = " "))
+  ShinySender$push(title = "locs", message = msg)
+}
+# send locations to server
+sendKineticPaths <- function(kinetic) {
   msg <- paste(unlist(lapply(kinetic, function(kpaths) {
     return(lapply(kpaths, function(lpaths) {
       if(length(lpaths$xymin$x) > 0)
@@ -125,7 +141,23 @@ sendPathsKinetic <- function(kinetic) {
 }
 # parse results of scotoma kinetic perimetry
 parseResultsKinetic <- function(received, tt, tp) {
-  # TODO
+  xini <- as.numeric(received[1])
+  yini <- as.numeric(received[2])
+  xend <- as.numeric(received[3])
+  yend <- as.numeric(received[4])
+  scotoma <- as.numeric(received[5])
+  direction <- received[6]
+  th <- as.numeric(received[7])
+  time <- as.numeric(received[8])
+  done <- as.logical(received[9])
+  trackEvents <- ifelse(appParams$machine == "Compass", as.numeric(received[10]), NA)
+  motorFails <- ifelse(appParams$machine == "Compass", as.numeric(received[11]), NA)
+  pupild <- ifelse(appParams$machine == "Compass", as.numeric(received[12]), NA)
+  onset <- received[13]
+  return(data.frame(xini = xini, yini = yini, xend = xend, yend = yend,
+                    scotoma = scotoma, direction = direction, th = th, time = time,
+                    done = done, trackEvents = trackEvents, motorFails = motorFails,
+                    pupild = pupild, tt = tt, tp = tp, onset = onset))
 }
 # show results of scotoma kinetic perimetry
 plotKinetic <- function(alg, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
@@ -134,54 +166,114 @@ plotKinetic <- function(alg, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
   bscx <- runParams$bs$x
   bscy <- runParams$bs$y
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
-  if(!is.null(alg))
+  if(!is.null(alg)) {
     for(scotoma in 1:length(alg$paths)) {
       path <- alg$paths[[scotoma]]
       kinetic <- alg$kinetic[[scotoma]]
       midpath <- path$mid(seq(RMIN, RMAX, by = RES))
       if(eye == "L") path$poly <- affine(path$poly, mat = diag(c(-1, 1)))
       plot(path$poly, add = TRUE, col = scotomaCol, border = scotomaCol)
-      if(alg$type == "normals") {
+      if(alg$mode == "normals") {
         pts <- NULL
         for(kpath in kinetic) pts <- rbind(pts, kpath$xymin[1,], kpath$xymax[1,])
         pts <- unique(pts)
-        points(pts$x, pts$y, bg = "white", col = "gray", pch = 21)
+        locs <- alg$locs[alg$locs$scotoma == scotoma & alg$locs$done,]
+        if(eye == "L") {
+          pts$x <- -pts$x
+          locs$xini <- -locs$xini
+          locs$xend <- -locs$xend
+        }
+        for(i in 1:nrow(locs))
+          lines(c(locs$xini[i], locs$xend[i]), c(locs$yini[i], locs$yend[i]), col = "red")
+        points(locs$xend, locs$yend, pch = 19, col = "red")
+        points(pts$x, pts$y, bg = "white", col = "black", pch = 21)
       } else {
         kinetic <- kinetic[[1]]
+        locs <- alg$locs[alg$locs$scotoma == scotoma & alg$locs$done,]
         if(eye == "L") {
           kinetic$xymin$x <- -kinetic$xymin$x
           kinetic$xymax$x <- -kinetic$xymax$x
+          locs$xini <- -locs$xini
+          locs$xend <- -locs$xend
         }
         lines(kinetic$xymin$x, kinetic$xymin$y)
         lines(kinetic$xymax$x, kinetic$xymax$y)
+        points(locs$xini, locs$yini, pch = 19, col = "red")
+        points(locs$xend, locs$yend, pch = 19, col = "red")
       }
     }
+  }
 }
 # parse results of scotoma kinetic perimetry
-renderResultsKinetic <- function(trialRes, locs) {
-  # TODO
+renderResultsKinetic <- function(trialRes, alg) {
+  if(is.null(trialRes)) {
+    level <- xyini <- xyend <- time <- ""
+  } else {
+    xyini <- paste0("(", round(trialRes$xini, 1), ", ", round(trialRes$yini, 1), ") degrees")
+    xyend <- paste0("(", round(trialRes$xend, 1), ", ", round(trialRes$yend, 1), ") degrees")
+    level <- trialRes$th
+    time <- trialRes$time
+  }
+  if(is.null(alg))
+    npoints <- npres <- 0
+  else {
+    npoints <- nrow(alg$locs)
+    npres <- sum(alg$locs$done)
+  }
+  if(is.null(alg$res) || nrow(alg$res) == 0) {
+    rtsd <- rtm <- ""
+    tttxt <- tptxt <- "00:00"
+  } else {
+    # compute response time SD and mean
+    rt <- alg$res$time[alg$res$done == TRUE]
+    if(length(rt) > 1) { # can only calculate SD if there are more than 2 response times available
+      rtm  <- round(mean(rt))
+      rtsd <- round(sd(rt))
+    } else rtsd <- rtm <- ""
+    # calculate test time and pause time
+    tttxt <- secsToMins(alg$res$tt[length(alg$res$tt)])  
+    tptxt <- secsToMins(alg$res$tp[length(alg$res$tp)])
+  }
+  if(level != "") level <- paste(level, "dB")
+  if(rtm != "") rtm <- paste(rtm, "ms")
+  if(rtsd != "") rtsd <- paste(rtsd, "ms")
+  # get state text
+  txt <- paste("<strong>Stimulus from:</strong>", xyini, "<br/>")
+  txt <- paste(txt, "<strong>Stimulus to:</strong>", xyend, "<br/>")
+  txt <- paste(txt, "<strong>Level last seen:</strong>", level, "<br/><br/>")
+  # Progress
+  txt <- paste(txt, "<strong>Finished:</strong>", npres, "of", npoints)
+  txt <- paste0(txt, " (", ifelse(npoints == 0, 0, round(100 * npres / npoints)), "%)<br/><br/>")
+  # Response Times
+  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
+  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/>")
+  # test time and pause time
+  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
+  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  return(HTML(txt))
 }
 # prepare results to save
-prepareToSaveKinetic <- function(patient, appParams, runParams, nreps, gh, ddb, tracking, tdate, ttime, comments, res) {
-  dat <- data.frame(id = patient$id, eye = runParams$eye, date = tdate, time = ttime,
-                    testType = "kinetic", machine = appParams$machine, age = patient$age,
-                    type = patient$type, nreps = nreps, gh = gh, dbOffset = ddb,
-                    presTime = appParams$presTime, respWin = appParams$respWin,
-                    guess = appParams$guess, priorSd = appParams$priorSd, tracking = tracking,
-                    prlx = runParams$prl$x, prly = runParams$prl$y,
+prepareToSaveKinetic <- function(alg, appParams, runParams, tracking, tdate, ttime, comments) {
+  dat <- data.frame(id = alg$subj$id, eye = runParams$eye, date = tdate, time = ttime, testType = "kinetic",
+                    machine = appParams$machine, priorType = alg$subj$testType, priorDate = alg$subj$date,
+                    priorTime = alg$subj$time, age = alg$subj$age, gh = alg$subj$gh, dbOffset = alg$ddb,
+                    type = alg$subj$type, rmin = alg$rmin, rmax = alg$rmax,
+                    xmin = alg$xmin, xmax = alg$xmax, ymin = alg$ymin, ymax = alg$ymax,
+                    testMode = alg$mode, score = alg$score, speed = alg$speed, resolution = alg$resolution,
+                    offset = alg$offset, presTime = appParams$presTime, respWin = appParams$presTime,
+                    tracking = tracking, prlx = runParams$prl$x, prly = runParams$prl$y,
                     onhx = runParams$onh$x, onhy = runParams$onh$y,
-                    bscx = ifelse(runParams$eye == "R", patient$odbscx, patient$osbscx),
-                    bscy = ifelse(runParams$eye == "R", patient$odbscy, patient$osbscy),
-                    npres = NA, respTimeMean = NA, respTimeSd = NA,
-                    duration = NA, pause = NA, comments = comments)
+                    bscx = alg$subj$bscx, bscy = alg$subj$bscy, npres = NA, 
+                    respTimeMean = NA, respTimeSd = NA, duration = NA, pause = NA,
+                    comments = comments)
   # test and pause time
-  dat$duration <- secsToMins(res$tt[length(res$tt)])
-  dat$pause <- secsToMins(res$tp[length(res$tp)])
+  dat$duration <- secsToMins(alg$res$tt[length(alg$res$tt)])
+  dat$pause <- secsToMins(alg$res$tp[length(alg$res$tp)])
   # compute response time SD and mean
-  rt <- res$time[which(res$type == "N" & res$seen == TRUE)]
+  rt <- alg$res$time
   dat$respTimeMean <- round(mean(rt))
   dat$respTimeSd <- round(sd(rt))
   # number of presentations and responses below 150 ms and above 600 ms
-  dat$npres <- sum(res$type == "N")
+  dat$npres <- nrow(alg$res)
   return(dat)
 }

@@ -68,8 +68,7 @@ showPlot <- function(record, locs, cs = 1, ps = 9, new = FALSE) {
   if(record$testType == "map") showPlotMap(record, locs, cs, ps, new)
   if(record$testType == "depth") showPlotDepth(record, locs, cs, ps, new)
   if(record$testType == "kinetic") showPlotKinetic(record, locs, cs, ps, new)
-  if(record$testType == "map")
-    removeModal()
+  if(record$testType == "map") removeModal()
 }
 # plot for static automated perimetry
 showPlotSap <- function(record, locs, ps, new) {
@@ -130,7 +129,6 @@ showPlotMap <- function(record, locs, sc, ps, new) {
 }
 # plot for Depth perimetry
 showPlotDepth <- function(record, locs, sc, ps, new) {
-  cexSmall <- sc * 0.25
   cexBig <- sc * 0.75
   colScheme <- c(brewer.pal(brewer.pal.info$maxcolors[row.names(brewer.pal.info) == "RdYlBu"], "RdYlBu")[10:1])
   templatePlot(record$eye, record$bscx, record$bscy, record$rmin,
@@ -145,12 +143,18 @@ showPlotDepth <- function(record, locs, sc, ps, new) {
 }
 # plot for kinetic perimetry
 showPlotKinetic <- function(record, locs, sc, ps, new) {
-  cexSmall <- sc * 0.25
   cexBig <- sc * 0.75
   templatePlot(record$eye, record$bscx, record$bscy, record$rmin,
                record$rmax, record$xmin, record$xmax, record$ymin, record$ymax,
                ps = ps, new = new)
-  if(record$eye == "L") locs$x <- -locs$x
+  if(record$eye == "L") {
+    locs$xini <- -locs$xini
+    locs$xend <- -locs$xend
+  }
+  for(i in 1:nrow(locs))
+    lines(c(locs$xini[i], locs$xend[i]), c(locs$yini[i], locs$yend[i]), col = "red", cex = cexBig)
+  points(locs$xend, locs$yend, pch = 19, col = "red", cex = cexBig)
+  points(locs$xini, locs$yini, bg = "white", col = "black", pch = 21, cex = cexBig)
 }
 # render report
 generateReport <- function(record, res, locs) {
@@ -270,7 +274,6 @@ generateReportCircle <- function(record, res) {
   txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
   # test info
   txt <- paste(txt, "<strong>Device:</strong>", machine, "<br/>")
-  txt <- paste(txt, "<strong>Circle Perimetry:</strong><br/>")
   txt <- paste(txt, "<strong>Suprathr level:</strong>", ddb, " dB<br/>")
   txt <- paste(txt, "<strong>General height:</strong>", gh, " dB<br/>")
   txt <- paste(txt, "<strong>Repetitions:</strong>", nreps, "<br/>")
@@ -401,7 +404,54 @@ generateReportDepth <- function(record, res, locs) {
 }
 # render kinetic perimetry report
 generateReportKinetic <- function(record, res, locs) {
-  txt <- "herro prease Kinetic"
+  id <- record$id
+  eye <- record$eye
+  date <- record$date
+  time <- record$time
+  age <- as.numeric(record$age)
+  type <- record$type
+  machine <- record$machine
+  mode <- ifelse(record$testMode == "normals", "Normal to path", "Follow edges")
+  ddb <- as.numeric(record$dbOffset)
+  gh <- as.numeric(record$gh)
+  speed	<- record$speed
+  resolution <- record$resolution
+  offset <- record$offset
+  npres <- record$npres
+  # compute response time SD and mean
+  rt <- res$time[which(res$type == "N" & res$seen == TRUE)]
+  if(length(rt) > 1) { # can only calculate SD if there are more than 2 response times available
+    rtm  <- round(mean(rt))
+    rtsd <- round(sd(rt))
+  } else rtsd <- rtm <- ""
+  # calculate test time and pause time
+  tttxt <- secsToMins(res$tt[length(res$tt)])  
+  tptxt <- secsToMins(res$tp[length(res$tp)])
+  if(rtm != "") rtm <- paste(rtm, "ms")
+  if(rtsd != "") rtsd <- paste(rtsd, "ms")
+  # patient info
+  txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
+  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
+  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
+  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
+  txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
+  txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
+  # test info
+  txt <- paste(txt, "<strong>Device:</strong>", machine, "<br/>")
+  txt <- paste(txt, "<strong>Mode:</strong>", mode, "<br/>")
+  txt <- paste(txt, "<strong>Suprathr level:</strong>", ddb, " dB<br/>")
+  txt <- paste(txt, "<strong>General height:</strong>", gh, " dB<br/>")
+  txt <- paste(txt, "<strong>Speed:</strong>", speed, " dB / s<br/>")
+  if(record$testMode == "normals")
+    txt <- paste(txt, "<strong>Resolution:</strong>", resolution, " dB / s<br/>")
+  else
+    txt <- paste(txt, "<strong>Offset:</strong>", offset, " dB / s<br/>")
+  txt <- paste0(txt, "<br/>")
+  # Progress, test time and pause time
+  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
+  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
+  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<br/>")
   return(txt)
 }
 # parse text

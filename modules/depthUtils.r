@@ -143,11 +143,17 @@ renderResultsDepth <- function(trialRes, res, npoints) {
   return(HTML(txt))
 }
 # prepare results to save
-prepareToSaveDepth <- function(subj, appParams, algorithm, grid, runParams, tracking,
-                             tdate, ttime, comments, res) {
+prepareToSaveDepth <- function(subj, appParams, algorithm, runParams,
+                               rmin, rmax, xmin, xmax, ymin, ymax,
+                               score, resolution, extent,
+                               tracking, tdate, ttime, comments, res) {
   dat <- data.frame(id = subj$id, eye = runParams$eye, date = tdate, time = ttime,
-                    testType = "depth", machine = appParams$machine, age = subj$age,
-                    type = subj$type, algorithm = algorithm, size = appParams$size,
+                    testType = "depth", machine = appParams$machine, 
+                    priorType = subj$testType, priorDate = subj$date, priorTime = subj$time,
+                    age = subj$age, gh = subj$gh, type = subj$type, rmin = rmin, rmax = rmax,
+                    xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
+                    score = score, resolution = resolution, extent = extent,
+                    algorithm = algorithm, size = appParams$size,
                     presTime = appParams$presTime, respWin = appParams$respWin,
                     minStim = appParams$minStim, maxStim = appParams$maxStim,
                     stopType = ifelse(algorithm == "ZEST", appParams$stopType, ""),
@@ -155,8 +161,7 @@ prepareToSaveDepth <- function(subj, appParams, algorithm, grid, runParams, trac
                     maxSeen = ifelse(algorithm == "ZEST", appParams$maxSeen, ""),
                     minNotSeen = ifelse(algorithm == "ZEST", appParams$minNotSeen, ""),
                     stimChoice = ifelse(algorithm == "ZEST", appParams$stimChoice, ""),
-                    gh = subj$gh, tracking = tracking,
-                    prlx = runParams$prl$x, prly = runParams$prl$y,
+                    tracking = tracking, prlx = runParams$prl$x, prly = runParams$prl$y,
                     onhx = runParams$onh$x, onhy = runParams$onh$y,
                     bscx = subj$bscx, bscy = subj$bscy,
                     fp = NA, fpt = NA, fpr = NA, fn = NA, fnt = NA, fnr = NA,

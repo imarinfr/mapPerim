@@ -462,8 +462,10 @@ depth <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    datsave <- dat <- prepareToSaveDepth(priorsTable[row,], appParams, input$algorithm, input$grid, runParams(),
-                                         input$tracking, tdate, ttime, input$comments, res)
+    datsave <- dat <- prepareToSaveDepth(priorsTable[row,], appParams, input$algorithm, runParams(),
+                                         input$rmin, input$rmax, input$xmin, input$xmax,
+                                         input$ymin, input$ymax, input$score, input$resolution,
+                                         input$extent, input$tracking, tdate, ttime, input$comments, res)
     # if file exist, append result
     if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
