@@ -129,7 +129,7 @@ depth <- function(input, output, session) {
     if(!running) {
       if(tsel()) {
         row <<- input$priorTests_rows_selected
-        fillPars()
+        if(checkInput()) fillPars()
       } else {
         locs(NULL)
         disableElements("depth")
@@ -138,33 +138,43 @@ depth <- function(input, output, session) {
   }) %>% bindEvent(tsel(), ignoreInit = TRUE)
   # change resolution, boundary parameters, etc
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$score, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$size, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$resolution, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$extent, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmax, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$xmin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$xmax, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   ##############
@@ -252,7 +262,7 @@ depth <- function(input, output, session) {
       opiInitialized(TRUE)
       disableElements("init")
       enableElements("close")
-      if(!is.null(input$priorTests_rows_selected)) enableElements("depth")
+      if(!is.null(locs())) enableElements("depth")
       msg(msgtxt$message)
     } else {
       ShinySender$push(title = "CMD", message = "opiClose")
@@ -411,6 +421,10 @@ depth <- function(input, output, session) {
   ##########
   # Routines
   ##########
+  checkInput <- function()
+    return(!(is.na(input$resolution) || is.na(input$extent) || is.na(input$score) ||
+               is.na(input$size) || is.na(input$rmin) || is.na(input$rmax) ||
+               is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax)))
   fillPars <- function() {
     showModal(modalDialog(title = "Depth perimetry initialization", "Selecting initial test locations", footer = NULL))
     locs(initAlgorithmDepth(priorsTable[row,], input$prior,

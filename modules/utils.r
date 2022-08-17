@@ -318,6 +318,12 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
                             expf = 1.05, lty = 1, lwd = 1, ltyBdry = 2,
                             bg = "white", ps = 9, linCol = "lightgray",
                             ellipseColor = "gray92", new = FALSE) {
+  if(is.na(rmin)) rmin <- 6
+  if(is.na(rmax)) rmax <- 60
+  if(is.na(xmin)) xmin <- -100
+  if(is.na(xmax)) xmax <- 100
+  if(is.na(ymin)) ymin <- -100
+  if(is.na(ymax)) ymax <- 100
   rad <- 1.5
   par(mar = c(0, 0, 0, 0), bg = bg, ps = ps, new = new)
   bshull <- innerHull(bscx, bscy)

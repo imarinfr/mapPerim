@@ -128,7 +128,7 @@ map <- function(input, output, session) {
     if(!running) {
       if(tsel()) {
         row <<- input$priorTests_rows_selected
-        fillPars()
+        if(checkInput()) fillPars()
       } else {
         alg(NULL)
         disableElements("map")
@@ -137,33 +137,43 @@ map <- function(input, output, session) {
   }) %>% bindEvent(tsel(), ignoreInit = TRUE)
   # change resolution, boundary parameters, etc
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$score, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$size, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$resolution, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$extent, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmax, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$xmin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$xmax, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   ##############
@@ -272,7 +282,7 @@ map <- function(input, output, session) {
       opiInitialized(TRUE)
       disableElements("init")
       enableElements("close")
-      if(!is.null(input$priorTests_rows_selected)) enableElements("map")
+      if(!is.null(alg()$locs)) enableElements("map")
       msg(msgtxt$message)
     } else {
       ShinySender$push(title = "CMD", message = "opiClose")
@@ -418,6 +428,10 @@ map <- function(input, output, session) {
   ##########
   # Routines
   ##########
+  checkInput <- function()
+    return(!(is.na(input$nreps) || is.na(input$resolution) || is.na(input$extent) ||
+             is.na(input$score) || is.na(input$size) || is.na(input$rmin) || is.na(input$rmax) ||
+             is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax)))
   fillPars <- function() {
     showModal(modalDialog(title = "Map perimetry initialization", "Selecting initial test locations", footer = NULL))
     alg(initAlgorithmMap(priorsTable[row,], input$prior, input$nreps,

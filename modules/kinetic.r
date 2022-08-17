@@ -128,7 +128,7 @@ kinetic <- function(input, output, session) {
     if(!running) {
       if(tsel()) {
         row <<- input$priorTests_rows_selected
-        fillPars()
+        if(checkInput()) fillPars()
       } else {
         alg(NULL)
         disableElements("kinetic")
@@ -140,33 +140,43 @@ kinetic <- function(input, output, session) {
   }) %>% bindEvent(input$speed)
   # change resolution, boundary parameters, etc
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$size, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$score, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$resolution, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$offset, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$rmax, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$xmin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$xmax, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymin, ignoreInit = TRUE)
   observe({
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$ymax, ignoreInit = TRUE)
   # kinetic perimetry mode
@@ -179,6 +189,7 @@ kinetic <- function(input, output, session) {
       show("offset")
       disable("offset")
     }
+    req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$mode)
   ##############
@@ -264,7 +275,7 @@ kinetic <- function(input, output, session) {
       opiInitialized(TRUE)
       disableElements("init")
       enableElements("close")
-      if(!is.null(input$priorTests_rows_selected)) enableElements("kinetic")
+      if(!is.null(alg()$locs)) enableElements("kinetic")
       msg(msgtxt$message)
     } else {
       ShinySender$push(title = "CMD", message = "opiClose")
@@ -397,6 +408,11 @@ kinetic <- function(input, output, session) {
   ##########
   # Routines
   ##########
+  checkInput <- function()
+    return(!(is.na(input$ddb) || is.na(input$mode) || is.na(input$score) ||
+               is.na(input$size) || is.na(input$speed) || is.na(input$resolution) ||
+               is.na(input$offset) || is.na(input$rmin) || is.na(input$rmax) ||
+               is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax)))
   fillPars <- function() {
     showModal(modalDialog(title = "Kinetic perimetry initialization", "Calculating paths", footer = NULL))
     alg(initAlgorithmKinetic(priorsTable[row,], input$prior, input$ddb, input$mode, input$speed,
