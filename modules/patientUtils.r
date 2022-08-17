@@ -6,7 +6,7 @@ showPatientFields <- function()
            "save", "cancel"), showElement)
 hidePatientFields <- function()
   lapply(c("id", "name", "surname", "dob", "gender", "type",
-           "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "odgh", "osdiagnostic", "oscomments",
+           "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osgh", "osdiagnostic", "oscomments",
            "oddata", "odbs", "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odgh", "oddiagnostic", "odcomments",
            "save", "cancel"), hideElement)
 # enable or disable fields
@@ -111,10 +111,16 @@ deletePatient <- function(idx, patientTable) {
 }
 # clear all data from fields
 clearPatientFields <- function(session) {
-  textFields <- c("id", "name", "surname", "type",
-                  "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osgh", "osdiagnostic", "oscomments",
-                  "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odgh", "oddiagnostic", "odcomments")
-  lapply(textFields, function(field) updateTextInput(session, field, value = ""))
+  fields <- c("id", "name", "surname", "type",
+              "osva", "osrx", "osoverrx", "osdiagnostic", "oscomments",
+              "odva", "odrx", "odoverrx", "oddiagnostic", "odcomments")
+  lapply(fields, function(field) updateTextInput(session, field, value = ""))
+  updateNumericInput(session, "osbscx", value = 15)
+  updateNumericInput(session, "osbscy", value = -3)
+  updateNumericInput(session, "osgh", value = 0)
+  updateNumericInput(session, "odbscx", value = 15)
+  updateNumericInput(session, "odbscy", value = -3)
+  updateNumericInput(session, "odgh", value = 0)
   updateDateInput(session, "dob")
   updateRadioButtons(session, "gender", choices = c("F", "M"), selected = character(), inline = TRUE)
 }

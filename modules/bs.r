@@ -182,6 +182,17 @@ bs <- function(input, output, session) {
     opiInitialized(FALSE)
     ShinySender$reset()
     ShinyReceiver$reset()
+    # update patient data
+    rp <- runParams()
+    pp <- patient()
+    if(rp$eye == "R") {
+      pp$odbscx <- rp$bs$x
+      pp$odbscy <- rp$bs$y
+    } else {
+      pp$osbscx <- rp$bs$x
+      pp$osbscy <- rp$bs$y
+    }
+    patient(pp)
   }) %>% bindEvent(input$close, ignoreInit = TRUE)
   # start test
   observe({
@@ -280,10 +291,11 @@ bs <- function(input, output, session) {
     finished(FALSE)
     enableBsRunElements()
     if(runType == "S") {
+      # update run parameters
       rp <- runParams()
       rp$bs <- computeBsLocation(res())
       runParams(rp)
-      # save test once finished
+      # save new blind spot for the patient once finished
       if(runParams()$eye == "R") {
         patientTable$odbscx[which(patientTable$id == patient()$id)] <<- runParams()$bs$x
         patientTable$odbscy[which(patientTable$id == patient()$id)] <<- runParams()$bs$y

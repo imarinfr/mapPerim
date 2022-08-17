@@ -501,13 +501,15 @@ map <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking, tdate, ttime, comments)
+    datsave <- dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking, tdate, ttime, comments)
     # if file exist, append result
-    if(file.exists(fname)) datsave <- read.csv(file = fname, colClasses = "character")
-    if(tail(datsave$id, 1) == dat$id && tail(datsave$eye, 1) == dat$eye &&
-       tail(datsave$date, 1) == tdate && tail(datsave$time, 1) == ttime)
-      datsave[nrow(datsave), 14:ncol(datsave)] <- dat[1, 14:ncol(datsave)]
+    if(file.exists(fname)) {
+      datsave <- read.csv(file = fname, colClasses = "character")
+      if(tail(datsave$id, 1) == dat$id && tail(datsave$eye, 1) == dat$eye &&
+         tail(datsave$date, 1) == tdate && tail(datsave$time, 1) == ttime)
+        datsave[nrow(datsave), 14:ncol(datsave)] <- dat[1, 14:ncol(datsave)]
       else datsave <- rbind(datsave, dat)
+    }
     # save test results for the patient and generate pdf
     write.csv(alg()$res, file = fnamelog, row.names = FALSE)
     locs <- scotomata(alg()$locs, alg()$subj$bscx, alg()$subj$bscy, alg()$tiles)

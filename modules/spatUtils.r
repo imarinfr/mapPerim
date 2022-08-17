@@ -135,7 +135,7 @@ priorScotomaPaths <- function(subj, locs, score, resolution) {
   }
   locs <- filterScotomata(scotomata(locs, subj$bscx, subj$bscy, tiles), score)
   if(sum(locs$scotoma) == 0) return(NULL)
-  paths <- lapply(unique(locs$scotoma[locs$scotoma >0]), function(scotoma)
+  paths <- lapply(unique(locs$scotoma[locs$scotoma > 0]), function(scotoma)
     scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, resolution))
   paths[sapply(paths, is.null)] <- NULL
   return(list(r = r, paths = paths))
@@ -243,6 +243,8 @@ alphaHull <- function(xy) {
                      error = function(e) return(NULL))
     if(k > 100) break
   }
+  plot(xy, xlim = c(-30, 30), ylim = c(-30, 30), asp = 1)
+  plot(ahull(xy, alpha = 10000), add = TRUE)
   return(hull)
 }
 # returns the minimum and maximum boundary points of the scotoma
