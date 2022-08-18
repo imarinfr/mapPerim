@@ -10,6 +10,7 @@ library(plotrix)
 library(txtq)
 library(future)
 library(promises)
+library(deldir)
 library(spatstat.geom)
 library(visualFields)
 # prepare to run processes in parallel
