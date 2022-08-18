@@ -6,7 +6,7 @@ NLOCS <- 50 # points for inner and outer circular hulls
 OFFSET <- 0.5
 MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
 DPHI <- 10 # for default edge fit, the difference in phi0
-REFRAD  <- 6 # reference radius to check when there is a change of sign in the path fits
+REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
@@ -176,8 +176,6 @@ fphi <- function(r, fit) {
   jr <- seq(RMIN, fit$rmax, by = 0.1)
   xy <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, fit$phi0, fit$sl))))
   rphi <- polar(xy)
-  idx <- which(diff(rphi$r) <= 0)[1]
-  if(!is.na(idx)) rphi <- rphi[1:idx,]
   rphi <- rphi[order(rphi$r),]
   return(interpolate(rphi, r))
 }
@@ -203,18 +201,10 @@ jfit <- function(xy, bscx, bscy, mphi0) {
     sl <- 0
   } else {
     # get hemifield
-    if(mean(xy$y) > 0) {
-      phi0 <- 90
-      philims <- c(mphi0, 180)
-      rphi$phi[rphi$phi < 0] <- rphi$phi[rphi$phi < 0] + 360
-    } else {
-      phi0 <- -90
-      philims <- c(-180, mphi0)
-      rphi$phi[rphi$phi > 0] <- rphi$phi[rphi$phi > 0] - 360
-    }
+    if(mean(xy$y) > 0) rphi$phi[rphi$phi < 0] <- rphi$phi[rphi$phi < 0] + 360
+    else rphi$phi[rphi$phi > 0] <- rphi$phi[rphi$phi > 0] - 360
     cost <- function(par) sum((rphi$phi - jfphi(rphi$r, par[1], par[2]))^2)
-    fit <- optim(c(phi0, 0), cost, method = "L-BFGS-B",
-                 lower = c(philims[1], -Inf), upper = c(philims[2], Inf))$par
+    fit <- optim(c(mphi0, 0), cost, method = "Nelder-Mead")$par
     phi0 <- fit[1]
     sl <- fit[2]
   }
@@ -231,18 +221,9 @@ defaultFit <- function(xy, bscx, bscy, fit, offset) {
 }
 # obtain alpha hull for a scotoma
 outerHull <- function(xy) {
-  dd <- deldir(xy)
   # find endpoints of the Voronoi edges; i.e., boundless extremes
-  bp1ind1 <- dd$dirsgs$ind1[dd$dirsgs$bp1]
-  #bp1ind2 <- dd$dirsgs$ind2[dd$dirsgs$bp1]
-  #bp2ind1 <- dd$dirsgs$ind1[dd$dirsgs$bp2]
-  bp2ind2 <- dd$dirsgs$ind2[dd$dirsgs$bp2]
-  return(c(bp1ind1, bp2ind2))
-  #bdry <- xy[c(bp1ind1, bp2ind2),]
-  #angle <- atan2(bdry$y - mean(bdry$y), bdry$x - mean(bdry$x))
-  #bdry <- bdry[order(angle),]
-  #points(bdry, col = "red", pch = 19)
-  #owin(poly = bdry)
+  dd <- deldir(xy)
+  return(c(dd$dirsgs$ind1[dd$dirsgs$bp1], dd$dirsgs$ind2[dd$dirsgs$bp2]))
 }
 # returns the minimum and maximum boundary points of the scotoma
 boundaryFits <- function(xy, bscx, bscy, resolution) {
