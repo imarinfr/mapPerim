@@ -48,7 +48,6 @@ report <- function(input, output, session) {
     if(rsel()) {
       results <- getResults(reports[input$records_rows_selected,])
       if(results$record$testType == "map") {
-        browser()
         showModal(modalDialog(title = "Report generation", "Doing the thing", footer = NULL))
       }
       if(input$type == "map") {

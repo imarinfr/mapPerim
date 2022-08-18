@@ -230,22 +230,19 @@ defaultFit <- function(xy, bscx, bscy, fit, offset) {
   return(edgefit)
 }
 # obtain alpha hull for a scotoma
-alphaHull <- function(xy) {
-  alpha <- 2 * max(sqrt((xy$x - mean(xy$x))^2 + (xy$y - mean(xy$y))^2))
-  if(alpha > 10) alpha <- 10
-  hull <- tryCatch(ahull(xy, alpha = alpha)$ashape.obj$alpha.extremes,
-                   error = function(e) return(NULL))
-  k <- 0
-  while(is.null(hull)) {
-    k <- k + 1
-    alpha <- alpha + RES
-    hull <- tryCatch(ahull(xy, alpha = alpha)$ashape.obj$alpha.extremes,
-                     error = function(e) return(NULL))
-    if(k > 100) break
-  }
-  plot(xy, xlim = c(-30, 30), ylim = c(-30, 30), asp = 1)
-  plot(ahull(xy, alpha = 10000), add = TRUE)
-  return(hull)
+outerHull <- function(xy) {
+  dd <- deldir(xy)
+  # find endpoints of the Voronoi edges; i.e., boundless extremes
+  bp1ind1 <- dd$dirsgs$ind1[dd$dirsgs$bp1]
+  #bp1ind2 <- dd$dirsgs$ind2[dd$dirsgs$bp1]
+  #bp2ind1 <- dd$dirsgs$ind1[dd$dirsgs$bp2]
+  bp2ind2 <- dd$dirsgs$ind2[dd$dirsgs$bp2]
+  return(c(bp1ind1, bp2ind2))
+  #bdry <- xy[c(bp1ind1, bp2ind2),]
+  #angle <- atan2(bdry$y - mean(bdry$y), bdry$x - mean(bdry$x))
+  #bdry <- bdry[order(angle),]
+  #points(bdry, col = "red", pch = 19)
+  #owin(poly = bdry)
 }
 # returns the minimum and maximum boundary points of the scotoma
 boundaryFits <- function(xy, bscx, bscy, resolution) {
@@ -255,7 +252,7 @@ boundaryFits <- function(xy, bscx, bscy, resolution) {
     fitmax <- defaultFit(xy, bscx, bscy, fitmid, DPHI)
   } else {
     # find the indices of the locations forming part of the alpha hull
-    idxhull <- alphaHull(xy)
+    idxhull <- outerHull(xy)
     minbdry <- which(fitmid$diff[idxhull] < 0)
     maxbdry <- which(fitmid$diff[idxhull] > 0)
     xymin <- xy[idxhull[minbdry],]
