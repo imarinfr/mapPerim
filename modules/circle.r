@@ -17,8 +17,8 @@ circleUI <- function(id) {
           column(7, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
         ),
         fluidRow(
-          column(5, numericInput(ns("ddb"), "\u0394dB", value = 5)),
-          column(5, numericInput(ns("gh"), "GH", value = 0))
+          column(5, numericInput(ns("ddb"), "\u0394dB", value = appParams$ddb)),
+          column(5, numericInput(ns("gh"), "GH", value = ifelse(runParams()$eye == "R", patient()$odgh, patient()$osgh)))
         )
       ),
       column(5,
@@ -33,9 +33,9 @@ circleUI <- function(id) {
           column(4, numericInput(ns("n3"), "Locs 3", value = 25))
         ),
         fluidRow(
-          column(4, numericInput(ns("size1"), "Size 1", value = 0.43)),
-          column(4, numericInput(ns("size2"), "Size 2", value = 0.43)),
-          column(4, numericInput(ns("size3"), "Size 3", value = 0.43))
+          column(4, numericInput(ns("size1"), "Size 1", value = appParams$size)),
+          column(4, numericInput(ns("size2"), "Size 2", value = appParams$size)),
+          column(4, numericInput(ns("size3"), "Size 3", value = appParams$size))
         )
       )
     ),

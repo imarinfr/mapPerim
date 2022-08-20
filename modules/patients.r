@@ -8,8 +8,8 @@ patientsUI <- function(id) {
     ),
     fluidRow(br(),
       column(3, align = "center", hidden(disabled(textInput(ns("id"), "ID")))),
-      column(4, align = "center", hidden(disabled(textInput(ns("name"), "Name")))),
-      column(5, align = "center", hidden(disabled(textInput(ns("surname"), "Surname"))))
+      column(4, align = "center", hidden(textInput(ns("name"), "Name"))),
+      column(5, align = "center", hidden(textInput(ns("surname"), "Surname")))
     ),
     fluidRow(
       column(3, align = "center", hidden(dateInput(ns("dob"), "Date of Birth", format = "yyyy-mm-dd"))),
@@ -87,7 +87,7 @@ patients <- function(input, output, session) {
     enable("newPatient")
     if(psel()) { # check if a patient has been selected or deselected
       enable("delPatient")
-      disableMandatoryFields()
+      disable("id")
       showPatientFields()
       fillPatientFields(session, input$patientdb_rows_selected, patientTable)
       patient(selectPatient(input$patientdb_rows_selected, patientTable))
@@ -108,7 +108,7 @@ patients <- function(input, output, session) {
     disable("delPatient")
     clearPatientFields(session)
     showPatientFields()
-    enableMandatoryFields()
+    enable("id")
   }) %>% bindEvent(input$newPatient)
   # delete existing patient
   observe({ # delete existing patient: need to confirm
@@ -131,7 +131,7 @@ patients <- function(input, output, session) {
       if(checkRes$saveok) {
         patientTable <<- saveNewPatient(input, patientTable)
         patientOut(fillPatientTable())
-        disableMandatoryFields()
+        disable("id")
         hidePatientFields()
         newPatient <<- FALSE
         enable("newPatient")
@@ -144,7 +144,7 @@ patients <- function(input, output, session) {
   # cancel and do not create or edit
   observe({ # cancel save and do not save
     enable("newPatient")
-    disableMandatoryFields()
+    disable("id")
     hidePatientFields()
   }) %>% bindEvent(input$cancel, ignoreInit = TRUE)
 }

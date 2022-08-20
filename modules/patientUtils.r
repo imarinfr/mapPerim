@@ -9,16 +9,11 @@ hidePatientFields <- function()
            "osdata", "osbs", "osva", "osrx", "osoverrx", "osbscx", "osbscy", "osgh", "osdiagnostic", "oscomments",
            "oddata", "odbs", "odva", "odrx", "odoverrx", "odbscx", "odbscy", "odgh", "oddiagnostic", "odcomments",
            "save", "cancel"), hideElement)
-# enable or disable fields
-enableMandatoryFields <- function()
-  lapply(c("id", "name", "surname"), enable)
-disableMandatoryFields <- function()
-  lapply(c("id", "name", "surname"), disable)
 # fill table with patient data
 fillPatientTable <- function() {
   pat <- patientTable[,1:6]
   pat$dob <- format(as.Date(pat$dob), "%Y-%m-%d")
-  names(pat) <- c("ID", "Name", "Surname", "Date of Birth", "Gender", "Type")
+  names(pat) <- c("ID", "Name", "Surname", "Date of Birth", "Gender", "Group")
   pat <- datatable(pat, selection = "single", rownames = FALSE,
                    options = list(pageLength = 10, lengthChange = FALSE))
   pat <- formatStyle(pat, columns = 0, target = "row", lineHeight = "75%")

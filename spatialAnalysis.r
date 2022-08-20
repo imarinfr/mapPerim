@@ -15,7 +15,7 @@ getPriorTestLocations <- function(subj, prior) {
   return(read.csv(fname, stringsAsFactors = FALSE))
 }
 
-subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/test02_circle.csv")[3,]
+subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/1037_circle.csv")[3,]
 locs <- getPriorTestLocations(subj, "circle")
 r <- max(sqrt((locs$x - subj$bscx)^2 + (locs$y - subj$bscy)^2)) + offset
 points <- ppp(locs$x, locs$y,

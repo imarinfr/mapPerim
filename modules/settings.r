@@ -9,16 +9,14 @@ settingsUI <- function(id) {
       column(2, numericInput(ns("port"), "Port", appParams$port)),
     ),
     fluidRow(
-      column(2, numericInput(ns("size"), "Stimulus size", appParams$size)),
-      column(6, offset = 4, textOutput(ns("sizeTxt")))
+      column(2, numericInput(ns("size"), "Default size", appParams$size)),
+      column(2, numericInput(ns("ddb"), "Default \u0394dB", appParams$ddb)),
+      column(6, offset = 2, textOutput(ns("sizeDdbTxt")))
     ),
-    fluidRow(
-      column(3, numericInput(ns("presTime"), "Presentation time", appParams$presTime)),
-      column(6, offset = 3, textOutput(ns("presTimeTxt")))
-    ),
-    fluidRow(
-      column(3, numericInput(ns("respWin"), "Response window", appParams$respWin)),
-      column(6, offset = 3, textOutput(ns("respWinTxt")))
+    fluidRow( 
+      column(2, numericInput(ns("presTime"), "Pres time", appParams$presTime)),
+      column(2, numericInput(ns("respWin"), "Resp window", appParams$respWin)),
+      column(6, offset = 2, textOutput(ns("presRespTxt")))
     ),
     fluidRow(
       column(4, selectInput(ns("stopType"), "Stop type", choices = stopTypeChoices, appParams$stopType)),
@@ -57,10 +55,10 @@ settingsUI <- function(id) {
 
 settings <- function(input, output, session) {
   # Text output
-  output$sizeTxt <- renderText("Size is fixed for Compass at 0.43 deg.")
-  output$presTimeTxt <- renderText("Presentation time is fixed for Compass at 200 ms.")
-  output$respWinTxt <- renderText("Response window for Compass needs to be between 100 and 2680 ms and greater than
-                                  presentation time.")
+  output$sizeDdbTxt <- renderText("Size is fixed for Compass at 0.43 deg. Default \u0394dB to be used for
+                                  Circle, Map, and Kinetic perimetry")
+  output$presRespTxt <- renderText("Presentation time is fixed for Compass at 200 ms. Response window for Compass
+                                   needs to be between 100 and 2680 ms and greater than presentation time.")
   output$stopValueTxt <- renderText("Value needs to be greater than zero. For stop type \"Number of presentations\",
                                     it needs to be an integer.")
   output$stimTxt <- renderText("Minimum and maximum stimuli that will be presented by the ZEST algorithm.")
@@ -103,6 +101,7 @@ populateDefaults <- function(session) {
   updateTextInput(session, "ip", value = appParams$ip)
   updateNumericInput(session, "port", value = appParams$port)
   updateNumericInput(session, "size", value = appParams$size)
+  updateNumericInput(session, "ddb", value = appParams$ddb)
   updateNumericInput(session, "presTime", value = appParams$presTime)
   updateNumericInput(session, "respWin", value = appParams$respWin)
   updateSelectInput(session, "stopType", selected = appParams$stopType)

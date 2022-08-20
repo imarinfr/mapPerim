@@ -16,7 +16,7 @@ mapUI <- function(id) {
             ),
             fluidRow(
               column(6, numericInput(ns("score"), "Score", value = 2)),
-              column(6, numericInput(ns("size"), "Size", value = 0.43))
+              column(6, numericInput(ns("size"), "Size", value = appParams$size))
             ),
             fluidRow(
               column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = 2)),

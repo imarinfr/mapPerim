@@ -13,14 +13,14 @@ kineticUI <- function(id) {
           column(6,
             fluidRow(
               column(7, selectInput(ns("target"), "Fix target", choices = targets, selected = 0)),
-              column(5, numericInput(ns("ddb"), "\u0394dB", value = 5))
+              column(5, numericInput(ns("ddb"), "\u0394dB", value = appParams$ddb))
             ),
             fluidRow(
               column(12, selectInput(ns("mode"), "Mode", choices = mode, selected = 0))
             ),
             fluidRow(
               column(6, numericInput(ns("score"), "Score", value = 2)),
-              column(6, numericInput(ns("size"), "Size", value = 0.43))
+              column(6, numericInput(ns("size"), "Size", value = appParams$size))
             ),
             fluidRow(
               column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 0)),
