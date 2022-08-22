@@ -6,7 +6,7 @@ NLOCS <- 50 # points for inner and outer circular hulls
 OFFSET <- 0.5
 MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
 DPHI <- 10 # for default edge fit, the difference in phi0
-REFRAD  <- 5 # reference radius to check when there is a change of sign in the path fits
+REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))

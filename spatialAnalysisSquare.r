@@ -15,7 +15,7 @@ getPriorTestLocations <- function(subj, prior) {
   return(read.csv(fname, stringsAsFactors = FALSE))
 }
 
-subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/1062_map.csv")[1,]
+subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/test02_map.csv")[24,]
 locs <- getPriorTestLocations(subj, "map")
 max(sqrt(locs$x^2 + locs$y^2))
 points <- ppp(locs$x, locs$y,
