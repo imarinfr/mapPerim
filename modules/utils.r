@@ -319,7 +319,7 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
                             bg = "white", ps = 9, linCol = "lightgray",
                             ellipseColor = "gray92", new = FALSE) {
   if(is.na(rmin)) rmin <- 6
-  if(is.na(rmax)) rmax <- 60
+  if(is.na(rmax)) rmax <- 30
   if(is.na(xmin)) xmin <- -100
   if(is.na(xmax)) xmax <- 100
   if(is.na(ymin)) ymin <- -100
@@ -360,8 +360,7 @@ templatePlot <- function(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax,
   }
   plot(owin(poly = bshull), add = TRUE, col = ellipseColor, border = ellipseColor)
   # adaptive test limits
-
-  plot(intersect.owin(setminus.owin(owin(poly = circularHull(bscx, bscy, rmax + OFFSET)),
+  plot(intersect.owin(setminus.owin(owin(poly = circularHull(0, 0, rmax + OFFSET)),
                                     owin(poly = circularHull(bscx, bscy, rmin - OFFSET))),
                       owin(xrange = c(xmin - OFFSET, xmax + OFFSET),
                            yrange = c(ymin - OFFSET, ymax + OFFSET))), add = TRUE, lty = ltyBdry)

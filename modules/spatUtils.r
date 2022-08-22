@@ -6,7 +6,7 @@ NLOCS <- 50 # points for inner and outer circular hulls
 OFFSET <- 0.5
 MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
 DPHI <- 10 # for default edge fit, the difference in phi0
-REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
+REFRAD  <- 5 # reference radius to check when there is a change of sign in the path fits
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
@@ -94,11 +94,11 @@ scotomata <- function(locs, bscx, bscy, tiles) {
   if(length(locidxs) == 0) return(locs)
   nscotoma <- 0
   for(loc in locidxs) {
-    if(locs$scotoma[loc] != 0) next # already assigned to a scotoma
     # if any of its neighbors have already been assigned, then this location and neighbors belong to the same scotoma
     nn <-  neighbors(loc, locs, tiles)
     nn <- nn[nn %in% locidxs] # keep only damaged locations
-    if(length(nn) > 0) nnscotoma <- max(locs$scotoma[nn])
+    if(length(nn) > 0)
+      nnscotoma <- ifelse(max(locs$scotoma[nn]) == 0, 0, min(locs$scotoma[nn][locs$scotoma[nn] > 0]))
     else nnscotoma <- 0
     if(nnscotoma != 0) locs$scotoma[c(loc, nn)] <- nnscotoma
     else { # otherwise it is a new scotoma and all neighbors should be assigned that scotoma number
@@ -149,7 +149,8 @@ buildSpace <- function(bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, res) {
   y <- y[y != 0]
   locs <- data.frame(x = rep(x, times = length(y)), y = rep(y, each = length(x)))
   locs$r <- sqrt((locs$x - bscx)^2 + (locs$y - bscy)^2)
-  idx <- locs$r >= rmin & locs$r <= rmax
+  r <- sqrt(locs$x^2 + locs$y^2)
+  idx <- r >= rmin & r <= rmax
   if(sum(idx) == 0) return(NULL)
   locs$scotoma <- 0
   return(locs[idx,])
@@ -165,57 +166,98 @@ interpolate <- function(rphi, r) {
   phi <- sapply(r, function(rr) {
     idx <- c(tail(which(rphi$r <= rr), 1), head(which(rphi$r >= rr), 1))
     if(length(idx) == 1) return(NA)
-    if(prod(rphi$phi[idx]) < 0 && diff(rphi$phi[idx]) > 180)
+    if(prod(rphi$phi[idx]) < 0 && abs(diff(rphi$phi[idx])) > 180)
       rphi$phi[idx[2]] <- rphi$phi[idx[2]] - 360 * sign(rphi$phi[idx[2]])
     return(rphi$phi[idx[1]] + diff(rphi$phi[idx]) / diff(rphi$r[idx]) * (rr - rphi$r[idx[1]]))
   })
-  return(data.frame(r = r[!is.na(phi)], phi = phi[!is.na(phi)]))
+  r <- r[!is.na(phi)]
+  phi <- phi[!is.na(phi)]
+  phi[phi <= -180] <- phi[phi < -180] + 360
+  phi[phi > 180] <- phi[phi > 180] - 360
+  return(data.frame(r = r, phi = phi))
 }
 # get fit in regular polar coordinates
 fphi <- function(r, fit) {
-  jr <- seq(RMIN, fit$rmax, by = 0.1)
+  jr <- seq(RMIN, fit$rmax, by = RES)
   xy <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, fit$phi0, fit$sl))))
   rphi <- polar(xy)
-  rphi <- rphi[order(rphi$r),]
+  idx <- which(diff(rphi$r) < 0)
+  if(length(idx) > 0) rphi <- rphi[1:idx[1],]
+  rphi[diff(rphi$r) >= 0,]
   return(interpolate(rphi, r))
 }
 # finds the radius at which a path first changes sign
 zeroCross <- function(phi0, sl, bscy) {
-  jr <- seq(RMIN, RMAX, by = 0.1)
+  jr <- seq(RMIN, RMAX, by = RES)
   xy <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))
-  jr <- jr[xy$x^2 + xy$y^2 >= REFRAD^2]
-  xy <- xy[xy$x^2 + xy$y^2 >= REFRAD^2,]
+  jr <- jr[xy$x^2 + xy$y^2 > REFRAD^2]
+  xy <- xy[xy$x^2 + xy$y^2 > REFRAD^2,]
   xy$y <- xy$y + bscy
   idx <- which(sign(xy$y[1] * xy$y) < 0)[1]
   if(is.na(idx)) return(RMAX)
   if(idx == 1) return(jr[1])
   return(jr[idx - 1])
 }
+# make sure there are no change in sign in angle for fits
+psiFitSign <- function(rphi) {
+  if(nrow(rphi) == 1) return(rphi)
+  idx <- order(rphi$r)
+  rphi <- rphi[idx,]
+  rphi$phi[2:length(rphi$phi)] <- sapply(2:length(rphi$phi), function(i) {
+    if(rphi$phi[1] * rphi$phi[i] < 0) {
+      if(rphi$phi[1] > 0) return(rphi$phi[i] + 360)
+      else return(rphi$phi[i] - 360)
+    } else return(rphi$phi[i])
+  })
+  # need to preserve the original order
+  rphi[idx,] <- rphi
+  return(rphi)
+}
 # fit in the Jansonius space from points
-jfit <- function(xy, bscx, bscy, mphi0) {
+jfit <- function(xy, bscx, bscy, msl0, mphi0) {
   xy$x <- xy$x - bscx
   xy$y <- xy$y - bscy
-  rphi <- jpolar(xy)
+  rphi <- psiFitSign(jpolar(xy))
   if(nrow(rphi) < 3) {
     phi0 <- mean(rphi$phi)
     sl <- 0
   } else {
+    if(msl0 == 0) sllims <- c(-Inf, Inf)
+    if(msl0 > 0) sllims <- c(0, Inf)
+    if(msl0 < 0) sllims <- c(-Inf, 0)
     # get hemifield
-    if(mean(xy$y) > 0) rphi$phi[rphi$phi < 0] <- rphi$phi[rphi$phi < 0] + 360
-    else rphi$phi[rphi$phi > 0] <- rphi$phi[rphi$phi > 0] - 360
+    if(mean(rphi$phi) > 0) {
+      philims <- c(0, 180)
+      rphi$phi[rphi$phi < 0] <- rphi$phi[rphi$phi < 0] + 360
+    } else {
+      philims <- c(-180, 0)
+      rphi$phi[rphi$phi > 0] <- rphi$phi[rphi$phi > 0] - 360
+    }
     cost <- function(par) sum((rphi$phi - jfphi(rphi$r, par[1], par[2]))^2)
-    fit <- optim(c(mphi0, 0), cost, method = "Nelder-Mead")$par
+    fit <- optim(c(mphi0, msl0), cost, method = "L-BFGS-B",
+                 lower = c(philims[1], sllims[1]), upper = c(philims[2], sllims[2]))$par
     phi0 <- fit[1]
     sl <- fit[2]
   }
-  return(list(phi0 = phi0, sl = sl, rmax = zeroCross(phi0, sl, bscy),
-              diff = rphi$phi - jfphi(rphi$r, phi0, sl)))
+  # set maximum r to where the path crosses the y-axis ...
+  rmax <- zeroCross(phi0, sl, bscy)
+  # or at the end of the first cycle
+  jr <- seq(RMIN, rmax, by = RES)
+  rphifit <- polar(modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl)))))
+  idx <- which(rphifit$r[2:length(rphifit$r)] >= REFRAD & abs(diff(rphifit$phi)) > 180)
+  if(length(idx) > 0 && rmax > rphifit$r[idx[1]]) rmax <- rphifit$r[idx[1]]
+  return(list(phi0 = phi0, sl = sl, rmax = rmax, diff = rphi$phi - jfphi(rphi$r, phi0, sl)))
 }
 # return fits when there are not enough boundary points for a reasonable estimate
-defaultFit <- function(xy, bscx, bscy, fit, offset) {
-  edgefit <- list(phi0 = fit$phi0 + offset, sl = fit$sl)
+defaultFit <- function(xy, bscx, bscy, fit, phi0) {
+  xy$x <- xy$x - bscx
+  xy$y <- xy$y - bscy
+  rphi <- psiFitSign(jpolar(xy))
+  # if not set, then calculate
+  if(is.null(phi0)) phi0 <- mean(rphi$phi) - fit$sl * (mean(rphi$r) - RMIN)
+  edgefit <- list(phi0 = phi0, sl = fit$sl)
+  # set maximum r to where the path crosses the y-axis ...
   edgefit$rmax <- zeroCross(edgefit$phi0, edgefit$sl, bscy)
-  rphi <- jpolar(xy)
   edgefit$diff <- rphi$phi - jfphi(rphi$r, edgefit$phi0, edgefit$sl)
   return(edgefit)
 }
@@ -227,10 +269,10 @@ outerHull <- function(xy) {
 }
 # returns the minimum and maximum boundary points of the scotoma
 boundaryFits <- function(xy, bscx, bscy, resolution) {
-  fitmid <- jfit(xy, bscx, bscy, 0) # fit the middle scotoma path
+  fitmid <- jfit(xy, bscx, bscy, 0, 0) # fit the middle scotoma path
   if(nrow(xy) < MINFITPOINTS) {
-    fitmin <- defaultFit(xy, bscx, bscy, fitmid, -DPHI)
-    fitmax <- defaultFit(xy, bscx, bscy, fitmid, DPHI)
+    fitmin <- defaultFit(xy, bscx, bscy, fitmid, fitmid$phi0 - DPHI)
+    fitmax <- defaultFit(xy, bscx, bscy, fitmid, fitmid$phi0 + DPHI)
   } else {
     # find the indices of the locations forming part of the alpha hull
     idxhull <- outerHull(xy)
@@ -239,13 +281,13 @@ boundaryFits <- function(xy, bscx, bscy, resolution) {
     xymin <- xy[idxhull[minbdry],]
     xymax <- xy[idxhull[maxbdry],]
     if(nrow(xymin) < MINFITPOINTS)
-      fitmin <- defaultFit(xymin, bscx, bscy, fitmid, -DPHI)
+      fitmin <- defaultFit(xymin, bscx, bscy, fitmid, NULL)
     else
-      fitmin <- jfit(xymin, bscx, bscy, fitmid$phi0)
+      fitmin <- jfit(xymin, bscx, bscy, fitmid$sl, fitmid$phi0)
     if(nrow(xymax) < MINFITPOINTS)
-      fitmax <- defaultFit(xymax, bscx, bscy, fitmid, DPHI)
+      fitmax <- defaultFit(xymax, bscx, bscy, fitmid, NULL)
     else
-      fitmax <- jfit(xymax, bscx, bscy, fitmid$phi0)
+      fitmax <- jfit(xymax, bscx, bscy, fitmid$sl, fitmid$phi0)
   }
   return(list(fitmin = fitmin, fitmid = fitmid, fitmax = fitmax))
 }
@@ -254,8 +296,9 @@ scotomaPolygon <-function(minpath, maxpath, bscx, bscy) {
   r <- seq(RMIN, RMAX, by = RES)
   xymin <- minpath(r)
   xymax <- maxpath(r)
-  poly <- rbind(xymin, xymax[nrow(xymax):1,])
-  return(setminus.owin(owin(poly = poly), owin(poly = innerHull(bscx, bscy))))
+  polywin <- tryCatch(owin(poly = rbind(xymax[nrow(xymax):1,], xymin)), error = function(e) NULL)
+  if(is.null(polywin)) polwiny <- owin(poly = rbind(xymin[nrow(xymin):1,], xymax))
+  return(setminus.owin(polywin, owin(poly = innerHull(bscx, bscy))))
 }
 # returns four functions, one for the average path of the scotoma, one
 # each for the edges, and one to generate normal vectors at each point
@@ -299,8 +342,7 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
   fitmax <- bdry$fitmax
   rcross <- (fitmin$phi0 - fitmax$phi0) / (fitmax$sl - fitmin$sl) + RMIN
   if(rcross <= RMIN) rcross <- RMAX
-  # now, derive the mid path as the one that passes through the center of the scotoma
-  # and reaches the point where fitmin and fitmax meet.
+  # if min and max paths cross, then set rmax of all paths to the cross point
   if(rcross > 0) {
     if(fitmin$rmax > rcross) fitmin$rmax <- rcross
     if(fitmid$rmax > rcross) fitmid$rmax <- rcross

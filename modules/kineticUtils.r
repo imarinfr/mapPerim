@@ -48,7 +48,7 @@ withinLimits <- function(xy, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   return(xy$x >= xmin & xy$x <= xmax &
            xy$y >= ymin & xy$y <= ymax &
            (xy$x - bscx)^2 + (xy$y - bscy)^2 >= rmin^2 &
-           (xy$x - bscx)^2 + (xy$y - bscy)^2 <= rmax^2)
+           xy$x^2 + xy$y^2 <= rmax^2)
 # render normal kinetic path
 normalKineticPath <- function(xyn, age, ddb, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, step, size) {
   xymax <- xymin <- round(xyn[1, c("x", "y")], 2)

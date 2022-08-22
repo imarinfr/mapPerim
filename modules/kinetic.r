@@ -43,7 +43,7 @@ kineticUI <- function(id) {
     ),
     fluidRow(
       column(2, numericInput(ns("rmin"), "R min", value = 6)),
-      column(2, numericInput(ns("rmax"), "R max", value = 60)),
+      column(2, numericInput(ns("rmax"), "R max", value = 30)),
       column(2, numericInput(ns("xmin"), "X min", value = -30)),
       column(2, numericInput(ns("xmax"), "X max", value = 30)),
       column(2, numericInput(ns("ymin"), "Y min", value = -30)),
