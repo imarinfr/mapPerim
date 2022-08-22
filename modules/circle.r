@@ -18,7 +18,7 @@ circleUI <- function(id) {
         ),
         fluidRow(
           column(5, numericInput(ns("ddb"), "\u0394dB", value = appParams$ddb)),
-          column(5, numericInput(ns("gh"), "GH", value = ifelse(runParams()$eye == "R", patient()$odgh, patient()$osgh)))
+          column(5, numericInput(ns("gh"), "GH", value = isolate(runParams()$gh)))
         )
       ),
       column(5,
