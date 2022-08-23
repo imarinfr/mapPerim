@@ -183,8 +183,11 @@ zeroCross <- function(phi0, sl, bscy) {
   y <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))$y + bscy
   idx <- which(sign(y[1] * y) < 0)[1]
   if(is.na(idx)) return(RMAX)
-  # give some wiggle room
-  if(RES * idx <= 3) idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
+  # give some wiggle room for ONH incidence angles between -60 and 60,
+  # the discontinuity angles in the Jansonius map
+  if(phi0 >= -60 && phi0 <= 60 && RMIN + RES * idx <= REFRAD)
+    idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
+  if(is.na(idx)) return(RMAX)
   return(jr[idx - 1])
 }
 # make sure there are no change in sign in angle for fits
@@ -232,7 +235,10 @@ jfit <- function(xy, bscx, bscy, msl0, mphi0) {
   rmax <- zeroCross(phi0, sl, bscy)
   # or at the end of the first cycle
   jr <- seq(RMIN, rmax, by = RES)
-  rphifit <- polar(modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl)))))
+  xyfit <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))
+  xyfit$x <- xyfit$x + bscx
+  xyfit$y <- xyfit$y + bscy
+  rphifit <- polar(xyfit)
   idx <- which(rphifit$r[2:length(rphifit$r)] >= REFRAD & abs(diff(rphifit$phi)) > 180)
   if(length(idx) > 0 && rmax > rphifit$r[idx[1]]) rmax <- rphifit$r[idx[1]]
   return(list(phi0 = phi0, sl = sl, rmax = rmax, diff = rphi$phi - jfphi(rphi$r, phi0, sl)))
