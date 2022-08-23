@@ -184,7 +184,7 @@ zeroCross <- function(phi0, sl, bscy) {
   idx <- which(sign(y[1] * y) < 0)[1]
   if(is.na(idx)) return(RMAX)
   # give some wiggle room
-  if(RES * idx <= 2) idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
+  if(RES * idx <= 3) idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
   return(jr[idx - 1])
 }
 # make sure there are no change in sign in angle for fits
