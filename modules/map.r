@@ -24,7 +24,7 @@ mapUI <- function(id) {
             ),
             fluidRow(
               column(6, numericInput(ns("nreps"), "Reps", value = 2)),
-              column(6, numericInput(ns("proj"), "Proj (\u00B0)", value = 3))
+              column(6, numericInput(ns("proj"), "Proj (\u00B0)", value = 4))
             )
           )
         )
@@ -189,7 +189,7 @@ map <- function(input, output, session) {
     } else if(state == "read"){ # read results
       if(getTrialResults()) {
         showModal(modalDialog(
-          title = paste("Adpative algorithm update", runParams()$eye),
+          title = paste("Adpative algorithm update"),
           "Results saved. 'Continue' or 'Stop'?",
           footer = tagList(actionButton(ns("nextOK"), "Continue"),
                            actionButton(ns("nextCancel"), "Stop"))))
@@ -478,6 +478,8 @@ map <- function(input, output, session) {
     # get current state parameters
     aa <- alg()
     locs <- filterScotomata(scotomata(aa$locs, aa$subj$bscx, aa$subj$bscy, aa$tiles), aa$score)
+    # if all locations were seen in the last stage, then end the test
+    if(sum(locs$scotoma[locs$stage == aa$stage]) == 0) return(FALSE)
     stage <- aa$stage + 1
     aa$r <- aa$r + input$proj
     # fit scotoma paths from current results
@@ -489,7 +491,6 @@ map <- function(input, output, session) {
     locs$stage[locs$region > 0 & locs$stage == 0] <- stage
     idx <- which(locs$stage == stage)
     if(length(idx) == 0 ) return(FALSE) # if no new locations, then return no new stage
-    aa$locs[idx,] <- locs[idx,]
     # if new test locations, then send them to server
     statement <- paste("opiMapOpenNewLocs")
     ShinySender$push(title = "opiStatement", message = statement)
@@ -499,6 +500,9 @@ map <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       # update algorithm state
       aa$stage <- stage
+      aa$locs$region <- locs$region
+      aa$locs$scotoma <- locs$scotoma
+      aa$locs$stage <- locs$stage
       alg(aa)
       msg(paste("Stage ", stage, " for mapping perimetry started for eye", runParams()$eye))
       return(TRUE)

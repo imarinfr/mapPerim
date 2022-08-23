@@ -6,7 +6,7 @@ NLOCS <- 50 # points for inner and outer circular hulls
 OFFSET <- 0.1
 MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
 DPHI <- 10 # for default edge fit, the difference in phi0
-REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
+REFRAD  <- 10 # reference radius to check when there is a change of sign in the path fits
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
@@ -108,6 +108,13 @@ scotomata <- function(locs, bscx, bscy, tiles) {
   }
   # return back to original position
   locs[idx,] <- locs
+  # renumber scotomata if necessary
+  sc <- sort(unique(locs$scotoma[locs$scotoma > 0]))
+  ss <- 0
+  for(s in sc) {
+    ss <- ss + 1
+    locs$scotoma[locs$scotoma == s] <- ss
+  }
   return(locs)
 }
 # gets the scotoma paths from a prior circle or map test
@@ -173,13 +180,11 @@ fphi <- function(r, fit) {
 # finds the radius at which a path first changes sign
 zeroCross <- function(phi0, sl, bscy) {
   jr <- seq(RMIN, RMAX, by = RES)
-  xy <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))
-  jr <- jr[xy$x^2 + xy$y^2 > REFRAD^2]
-  xy <- xy[xy$x^2 + xy$y^2 > REFRAD^2,]
-  xy$y <- xy$y + bscy
-  idx <- which(sign(xy$y[1] * xy$y) < 0)[1]
+  y <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))$y + bscy
+  idx <- which(sign(y[1] * y) < 0)[1]
   if(is.na(idx)) return(RMAX)
-  if(idx == 1) return(jr[1])
+  # give some wiggle room
+  if(RES * idx <= 2) idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
   return(jr[idx - 1])
 }
 # make sure there are no change in sign in angle for fits
@@ -242,6 +247,7 @@ defaultFit <- function(xy, bscx, bscy, fit, phi0) {
   edgefit <- list(phi0 = phi0, sl = fit$sl)
   # set maximum r to where the path crosses the y-axis ...
   edgefit$rmax <- zeroCross(edgefit$phi0, edgefit$sl, bscy)
+  if(edgefit$rmax > RMAX) edgefit$rmax <- RMAX
   edgefit$diff <- rphi$phi - jfphi(rphi$r, edgefit$phi0, edgefit$sl)
   return(edgefit)
 }
@@ -351,8 +357,8 @@ extendScotoma <- function(locs, path, bscx, bscy, rmax, resolution, extent) {
   xmax <- xymax$x + extent * xymax$nx
   ymax <- xymax$y + extent * xymax$ny
   # if change of sign, then remove
-  ymin[sign(xymin$y[which(r >= REFRAD)[1]] * ymin) < 0] <- 0
-  ymax[sign(xymax$y[which(r >= REFRAD)[1]] * ymax) < 0] <- 0
+  ymin[sign(xymin$y[which(r >= 6)[1]] * ymin) < 0] <- 0
+  ymax[sign(xymax$y[which(r >= 6)[1]] * ymax) < 0] <- 0
   points <- data.frame(x = c(xmin, xmax[length(xmax):1]), y = c(ymin, ymax[length(ymax):1]))
   region <- tryCatch(setminus.owin(intersect.owin(owin(poly = points),
                                                   owin(poly = circularHull(bscx, bscy, rmax + OFFSET))),
