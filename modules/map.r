@@ -476,7 +476,7 @@ map <- function(input, output, session) {
   nextStage <- function() {
     # get current state parameters
     aa <- alg()
-    locs <- scotomata(aa$locs, aa$subj$bscx, aa$subj$bscy, aa$tiles)
+    locs <- filterScotomata(scotomata(aa$locs, aa$subj$bscx, aa$subj$bscy, aa$tiles), aa$score)
     stage <- aa$stage + 1
     aa$r <- aa$r + input$proj
     # fit scotoma paths from current results

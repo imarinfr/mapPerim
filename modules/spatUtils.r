@@ -3,7 +3,7 @@ RMAX <- 100 # maximum angle
 RES <- 0.1 # resolution for rendering the scotoma paths
 RESN <- 0.5 # resolution for getting the normal vectors to a scotoma path
 NLOCS <- 50 # points for inner and outer circular hulls
-OFFSET <- 0.5
+OFFSET <- 0.1
 MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
 DPHI <- 10 # for default edge fit, the difference in phi0
 REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
@@ -88,8 +88,8 @@ scotomata <- function(locs, bscx, bscy, tiles) {
   idxneg <- idxneg[order(rphi$phi[rphi$phi < 0])]
   idx <- c(idxpos, idxneg)
   locs <- locs[idx,]
-  tiles <- tiles[idx]
   locs$scotoma <- 0
+  tiles <- tiles[idx]
   locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles))))
   if(length(locidxs) == 0) return(locs)
   nscotoma <- 0
@@ -117,22 +117,6 @@ priorScotomaPaths <- function(subj, locs, score, resolution) {
   tiles <- dirichlet(ppp(locs$x, locs$y, setminus.owin(
     owin(poly = circularHull(subj$bscx, subj$bscy, r + OFFSET)),
     owin(poly = innerHull(subj$bscx, subj$bscy)))))$tiles
-  locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles))))
-  if(length(locidxs) == 0) return(NULL)
-  nscotoma <- 0
-  for(loc in locidxs) {
-    if(locs$scotoma[loc] != 0) next # already assigned to a scotoma
-    # if any of its neighbors have already been assigned, then this location and neighbors belong to the same scotoma
-    nn <-  neighbors(loc, locs, tiles)
-    nn <- nn[nn %in% locidxs] # keep only damaged locations
-    if(length(nn) > 0) nnscotoma <- max(locs$scotoma[nn])
-    else nnscotoma <- 0
-    if(nnscotoma != 0) locs$scotoma[c(loc, nn)] <- nnscotoma
-    else { # otherwise it is a new scotoma and all neighbors should be assigned that scotoma number
-      nscotoma <- nscotoma + 1
-      locs$scotoma[c(loc, nn)] <- nscotoma
-    }
-  }
   locs <- filterScotomata(scotomata(locs, subj$bscx, subj$bscy, tiles), score)
   if(sum(locs$scotoma) == 0) return(NULL)
   paths <- lapply(unique(locs$scotoma[locs$scotoma > 0]), function(scotoma)
@@ -150,7 +134,7 @@ buildSpace <- function(bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, res) {
   locs <- data.frame(x = rep(x, times = length(y)), y = rep(y, each = length(x)))
   locs$r <- sqrt((locs$x - bscx)^2 + (locs$y - bscy)^2)
   r <- sqrt(locs$x^2 + locs$y^2)
-  idx <- r >= rmin & r <= rmax
+  idx <- locs$r >= rmin & r <= rmax
   if(sum(idx) == 0) return(NULL)
   locs$scotoma <- 0
   return(locs[idx,])
