@@ -375,6 +375,7 @@ map <- function(input, output, session) {
   }) %>% bindEvent(finished(), ignoreInit = TRUE)
   # save results
   observe({
+    showModal(modalDialog(title = "Saving results", "Please wait", footer = NULL))
     saveResults(input$comments)
     newReports(TRUE)
     newMaps(TRUE)
