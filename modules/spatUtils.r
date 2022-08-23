@@ -6,7 +6,7 @@ NLOCS <- 50 # points for inner and outer circular hulls
 OFFSET <- 0.1
 MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
 DPHI <- 10 # for default edge fit, the difference in phi0
-REFRAD  <- 10 # reference radius to check when there is a change of sign in the path fits
+REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
@@ -186,6 +186,8 @@ zeroCross <- function(phi0, sl, bscy) {
   # give some wiggle room for ONH incidence angles between -60 and 60,
   # the discontinuity angles in the Jansonius map
   if(phi0 >= -60 && phi0 <= 60 && RMIN + RES * idx <= REFRAD)
+    idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
+  else if(RES * idx <= 1)
     idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
   if(is.na(idx)) return(RMAX)
   return(jr[idx - 1])
