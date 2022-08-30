@@ -535,6 +535,6 @@ map <- function(input, output, session) {
     locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
     write.csv(locs[locs$region > 0, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
     write.csv(datsave, file = fname, row.names = FALSE)
-    if(savepdf) savePDF(fnamePdf, dat, locs, alg()$res)
+    if(savepdf) savePDF(fnamePdf, dat, locs[locs$region > 0,], alg()$res)
   }
 }

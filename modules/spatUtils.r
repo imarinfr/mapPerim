@@ -63,7 +63,7 @@ isScotoma <- function(loc, locs, tiles) {
 scotomaScore <- function(locs, score) {
   if(max(locs$scotoma) == 0) return(data.frame(scotoma = NULL, level = NULL))
   scores <- aggregate(level ~ scotoma, data = locs[locs$scotoma > 0,], function(level) return(sum(1 - level)))
-  return(scores[scores$level > score,])
+  return(scores[scores$level >= score,])
 }
 # filter out scotomata that do not reach the threshold score
 filterScotomata <- function(locs, score) {
