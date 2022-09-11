@@ -134,8 +134,8 @@ priorScotomaPaths <- function(subj, locs, score, resolution) {
 # generate the space of test locations
 buildSpace <- function(bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, res) {
   if(rmax <= rmin | xmax <= xmin | ymax <= ymin | res <= 0) return(NULL)
-  x <- seq(xmin, xmax, by = res)
-  y <- seq(ymax, ymin, by = -res)
+  x <- round(seq(xmin, xmax, by = res), 1)
+  y <- round(seq(ymax, ymin, by = -res), 1)
   # remove all points in the y axis
   y <- y[y != 0]
   locs <- data.frame(x = rep(x, times = length(y)), y = rep(y, each = length(x)))
