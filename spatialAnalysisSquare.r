@@ -1,19 +1,12 @@
 library(spatstat.geom)
 library(plotrix)
+source("modules/utils.r")
 source("modules/spatUtils.r")
 rmin <- 6
 rmax <- 30
 offset <- 0.5
 score <- 2
 scotomaCol <- "#FF000040"
-
-# get locations from prior test
-getPriorTestLocations <- function(subj, prior) {
-  fname <- paste0("results/logs/", paste(subj$id, prior, "locs",
-                                         gsub("-", "", subj$date),
-                                         gsub(":", "", subj$time), sep = "_"), ".csv")
-  return(read.csv(fname, stringsAsFactors = FALSE))
-}
 
 subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/test02_map.csv")[24,]
 locs <- getPriorTestLocations(subj, "map")

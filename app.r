@@ -63,7 +63,7 @@ if(!file.exists("config/patientdb.rda"))
 load("config/patientdb.rda")
 
 ui <- dashboardPage(
-  dashboardHeader(title = "Compass app"),
+  dashboardHeader(title = "mapPerim"),
   dashboardSidebar(
     useShinyjs(),
     actionButton("settingsbtn", label = "Settings", icon = icon("wrench",  lib = "glyphicon"), width = "90%"),

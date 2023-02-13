@@ -1,20 +1,14 @@
 library(spatstat.geom)
 library(plotrix)
 library(deldir)
+source("modules/utils.r")
 source("modules/spatUtils.r")
+
 rmin <- 6
 rmax <- 30
 offset <- 0.5
 resolution <- 2
 scotomaCol <- "#FF000040"
-
-# get locations from prior test
-getPriorTestLocations <- function(subj, prior) {
-  fname <- paste0("results/logs/", paste(subj$id, prior, "locs",
-                                         gsub("-", "", subj$date),
-                                         gsub(":", "", subj$time), sep = "_"), ".csv")
-  return(read.csv(fname, stringsAsFactors = FALSE))
-}
 
 subj <- read.csv("/Users/imarinfr/06.optocom/03.software/compassApp/results/test05_circle.csv")[3,]
 locs <- getPriorTestLocations(subj, "circle")
@@ -45,12 +39,12 @@ if(max(locs$scotoma) > 0) {
   for(scotoma in 1:max(locs$scotoma)) {
     path <- paths[[scotoma]]
     plot(path$poly, add = TRUE, col = scotomaCol, border = scotomaCol)
-    #xyn <- path$maxnorm(rnpath)
-    #for(i in 1:nrow(xyn))
-    #  lines(c(xyn$x[i], xyn$x[i] + xyn$nx[i]), c(xyn$y[i], xyn$y[i] + xyn$ny[i]), col = "blue")
-    #xyn <- path$minnorm(rnpath)
-    #for(i in 1:nrow(xyn))
-    #  lines(c(xyn$x[i], xyn$x[i] - xyn$nx[i]), c(xyn$y[i], xyn$y[i] - xyn$ny[i]), col = "blue")
+    xyn <- path$maxnorm(rnpath)
+    for(i in 1:nrow(xyn))
+      lines(c(xyn$x[i], xyn$x[i] + xyn$nx[i]), c(xyn$y[i], xyn$y[i] + xyn$ny[i]), col = "blue")
+    xyn <- path$minnorm(rnpath)
+    for(i in 1:nrow(xyn))
+      lines(c(xyn$x[i], xyn$x[i] - xyn$nx[i]), c(xyn$y[i], xyn$y[i] - xyn$ny[i]), col = "blue")
     lines(path$min(rpath), col = "black", lwd = 1)
     lines(path$max(rpath), col = "black", lwd = 1)
     lines(path$mid(rpath), col = "blue", lwd = 3)
