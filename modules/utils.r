@@ -19,6 +19,17 @@ errorMessage <- function(txt) {
     HTML(paste0("<span style = 'color:red'>", txt, "</span>")),
     easyClose = TRUE))
 }
+# parse comma separated text to create a table
+parseTextTable <- function(tab, sep = ",") {
+  # first row is column names, then numeric values or strings
+  nam <- unlist(strsplit(tab[1], sep))
+  ncol <- length(nam)
+  nrow <- length(tab) - 1
+  tab  <- as.numeric(unlist(strsplit(tab[2:length(tab)], sep)))
+  tab  <- data.frame(matrix(tab, ncol = ncol, byrow = TRUE))
+  names(tab) <- nam
+  return(tab)
+}
 # error message
 infoMessage <- function(txt) {
   showModal(modalDialog(

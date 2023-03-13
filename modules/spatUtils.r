@@ -4,30 +4,43 @@ RES <- 0.1 # resolution for rendering the scotoma paths
 RESN <- 0.5 # resolution for getting the normal vectors to a scotoma path
 NLOCS <- 50 # points for inner and outer circular hulls
 OFFSET <- 0.1
-MINFITPOINTS <- 5 # minimum number of fits to carry out the fit
+MINFITPOINTS <- 3 # minimum number of fits to carry out the fit at least of phi0
 DPHI <- 10 # for default edge fit, the difference in phi0
-REFRAD  <- 8 # reference radius to check when there is a change of sign in the path fits
+REFRAD  <- 6 # reference radius to check when there is a change of sign in the path fits
+JREGION <- c("sn", "in", "st", "it") # Superior, inferior, nasal, and temporal regions 
+TYPE <- c("ref", "oct", "nas", "seg") # type of test point for OCT confirmation perimetry
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
 # Cartesian to modified Cartesian coordinate following Jansonius
-modcart <- function(xy) {
-  xy$y <- xy$y + 2
-  xy$y[xy$x > -15] <- xy$y[xy$x > -15] - 2 * (xy$x[xy$x > -15] / 15 + 1)^2
+cart2jcart <- function(xy, bscx, bscy) {
+  xy$y[xy$x > 0] <- xy$y[xy$x > 0] - bscy * (xy$x[xy$x > 0] / bscx)^2
+  xy$x <- xy$x - bscx
   return(xy)
 }
-# Modified Cartesian to Cartesian coordinate following Jansonius
-modcartinv <- function(xy) {
-  xy$y[xy$x > -15] <- xy$y[xy$x > -15] + 2 * (xy$x[xy$x > -15] / 15 + 1)^2
-  xy$y <- xy$y - 2
+# Modified Cartesian to regular Cartesian coordinates
+jcart2cart <- function(xy, bscx, bscy) {
+  xy$x <- xy$x + bscx
+  xy$y[xy$x > 0] <- xy$y[xy$x > 0] + bscy * (xy$x[xy$x > 0] / bscx)^2
   return(xy)
 }
-# convert from Cartesian coordinates to polar coordinates centered at the blind spot
+# gets the region from the angle in the Jansonius polar space
+getRegion <- function(locs, bscx, bscy) {
+  phi <- jpolar(locs, bscx, bscy)$phi
+  if(any(abs(phi) > 180)) stop("Angles must be between -180 and 180")
+  regions <- rep(NA, length(phi))
+  regions[phi >= 60] <- JREGION[1] # superior nasal
+  regions[phi <= -60] <- JREGION[2] # inferior nasal
+  regions[phi >-60 & phi < 60 & locs$y >= bscy] <- JREGION[3] # superior temporal
+  regions[phi >-60 & phi < 60 & locs$y < bscy] <- JREGION[4] # inferior temporal
+  return(regions)
+}
+# convert from Cartesian coordinates to polar coordinates
 polar <- function(xy)
   return(data.frame(r = sqrt(xy$x^2 + xy$y^2), phi = 180 / pi * atan2(xy$y, xy$x)))
 # convert to modified polar coordinates
-jpolar <- function(xy)
-  return(polar(modcart(xy)))
+jpolar <- function(xy, bscx, bscy)
+  return(polar(cart2jcart(xy, bscx, bscy)))
 # circular hull
 circularHull <- function(cx, cy, r) {
   theta <- seq(-pi, pi, length.out = NLOCS + 1)[1:NLOCS]
@@ -36,11 +49,12 @@ circularHull <- function(cx, cy, r) {
 # inner hull
 innerHull <- function(cx, cy) {
   theta <- seq(-pi, pi, length.out = NLOCS + 1)[1:NLOCS]
-  xy <- modcartinv(data.frame(x = RMIN * cos(theta), y = RMIN * sin(theta)))
-  return(list(x = cx + xy$x, y = cy + xy$y))
+  xy <- jcart2cart(data.frame(x = RMIN * cos(theta), y = RMIN * sin(theta)), cx, cy)
+  return(list(x = xy$x, y = xy$y))
 }
 # neighbors of a specific location
-neighbors <- function(loc, locs, tiles) {
+neighbors <- function(loc, locs, tiles, bscx, bscy) {
+  region <- getRegion(locs, bscx, bscy)
   lpoly <- as.data.frame(tiles[[loc]])
   nn <- which(sapply(tiles, function(t) {
     tpoly <- as.data.frame(t)
@@ -50,14 +64,14 @@ neighbors <- function(loc, locs, tiles) {
     return(FALSE)
   }))
   nn <- nn[nn != loc]
-  return(as.numeric(nn[sign(locs$y[nn]) == sign(locs$y[loc])]))
+  return(as.numeric(nn[region[nn] == region[loc]]))
 }
 # Checks if a location is part of a scotoma: either none of the trials presented were seen or
 # at least one trial was not seen and it is connected to another location with not seen trials
-isScotoma <- function(loc, locs, tiles) {
+isScotoma <- function(loc, locs, tiles, bscx, bscy) {
   if(locs$level[loc] == 1) return(FALSE)
   if(locs$level[loc] == 0) return(TRUE)
-  return(any(locs$level[neighbors(loc, locs, tiles)] < 1))
+  return(any(locs$level[neighbors(loc, locs, tiles, bscx, bscy)] < 1))
 }
 # returns all scotomata and their score
 scotomaScore <- function(locs, score) {
@@ -90,12 +104,12 @@ scotomata <- function(locs, bscx, bscy, tiles) {
   locs <- locs[idx,]
   locs$scotoma <- 0
   tiles <- tiles[idx]
-  locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles))))
+  locidxs <- which(sapply(1:nrow(locs), function(loc) return(isScotoma(loc, locs, tiles, bscx, bscy))))
   if(length(locidxs) == 0) return(locs)
   nscotoma <- 0
   for(loc in locidxs) {
     # if any of its neighbors have already been assigned, then this location and neighbors belong to the same scotoma
-    nn <-  neighbors(loc, locs, tiles)
+    nn <- neighbors(loc, locs, tiles, bscx, bscy)
     nn <- nn[nn %in% locidxs] # keep only damaged locations
     if(length(nn) > 0)
       nnscotoma <- ifelse(max(locs$scotoma[nn]) == 0, 0, min(locs$scotoma[nn][locs$scotoma[nn] > 0]))
@@ -146,152 +160,224 @@ buildSpace <- function(bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax, res) {
   locs$scotoma <- 0
   return(locs[idx,])
 }
-# general function to fit in Jansonius space
+# general functions to fit in Jansonius space ...
 jfphi <- function(r, phi0, sl) {
-  r <- r - RMIN
-  r[r < 0] <- 0
-  return(phi0 + sl * r)
-}
-# interpolate angles
-interpolate <- function(rphi, r) {
-  phi <- sapply(r, function(rr) {
-    idx <- c(tail(which(rphi$r <= rr), 1), head(which(rphi$r >= rr), 1))
-    if(length(idx) == 1) return(NA)
-    if(prod(rphi$phi[idx]) < 0 && abs(diff(rphi$phi[idx])) > 180)
-      rphi$phi[idx[2]] <- rphi$phi[idx[2]] - 360 * sign(rphi$phi[idx[2]])
-    return(rphi$phi[idx[1]] + diff(rphi$phi[idx]) / diff(rphi$r[idx]) * (rr - rphi$r[idx[1]]))
-  })
-  r <- r[!is.na(phi)]
-  phi <- phi[!is.na(phi)]
-  phi[phi <= -180] <- phi[phi < -180] + 360
+  phi <- (phi0 + sl * r) %% 360
   phi[phi > 180] <- phi[phi > 180] - 360
-  return(data.frame(r = r, phi = phi))
+  return(phi)
 }
-# get fit in regular polar coordinates
-fphi <- function(r, fit) {
-  jr <- seq(RMIN, fit$rmax, by = RES)
-  xy <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, fit$phi0, fit$sl))))
-  rphi <- polar(xy)
-  idx <- which(diff(rphi$r) < 0)
-  if(length(idx) > 0) rphi <- rphi[1:idx[1],]
-  rphi[diff(rphi$r) >= 0,]
-  return(interpolate(rphi, r))
+# and its inverse
+jfphiinv <- function(phi, phi0, sl) {
+  phi[sign(phi0) * phi < 0] <- phi[sign(phi0) * phi < 0] + sign(phi0) * 360
+  while(any(diff(sign(sl) * phi) < 0)) {
+    idx <- which(diff(sign(sl) * phi) < 0)[1]
+    phi[(idx + 1):length(phi)] <- phi[(idx + 1):length(phi)] + sign(sl) * 360
+  }
+  return((phi - phi0) / sl)
+}
+# helper to create bundle paths
+pathMaker <- function(fit, bscx, bscy) {
+  interpolate <- function(jrphi, r) {
+    xy <- jcart2cart(cart(jrphi), bscx, bscy)
+    xy$x <- xy$x - bscx
+    xy$y <- xy$y - bscy
+    rphi <- polar(xy)
+    jr <- approx(rphi$r, jrphi$r, r)$y
+    jr <- jr[!is.na(jr)]
+    jr <- jr[jr < fit$rmax]
+    rphi <- jcart2cart(cart(data.frame(r = jr, phi = jfphi(jr, fit$phi0, fit$sl))), bscx, bscy)
+    return(rphi)
+  }
+  jr <- seq(RES, RMAX, by = RES)
+  jrphi <- data.frame(r = jr, phi = jfphi(jr, fit$phi0, fit$sl))
+  regions <- getRegion(cart(jrphi), bscx, bscy)
+  idx <- which(regions != regions[1])[1]
+  if(!is.na(idx)) jrphi <- jrphi[1:idx,]
+  return(function(r) return(interpolate(jrphi, r)))
 }
 # finds the radius at which a path first changes sign
-zeroCross <- function(phi0, sl, bscy) {
-  jr <- seq(RMIN, RMAX, by = RES)
-  y <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))$y + bscy
-  idx <- which(sign(y[1] * y) < 0)[1]
+regionLimit <- function(phi0, sl, bscx, bscy) {
+  jr <- seq(RES, RMAX, by = RES)
+  xy <- jcart2cart(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))), bscx, bscy)
+  regions <- getRegion(xy, bscx, bscy)
+  idx <- which(regions != regions[1])[1] # take 6 degrees from blind spot as reference
   if(is.na(idx)) return(RMAX)
-  # give some wiggle room for ONH incidence angles between -60 and 60,
-  # the discontinuity angles in the Jansonius map
-  if(phi0 >= -60 && phi0 <= 60 && RMIN + RES * idx <= REFRAD)
-    idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
-  else if(RES * idx <= 1)
-    idx <- which(sign(y[idx] * y[idx:length(y)]) < 0)[1] + idx - 1
-  if(is.na(idx)) return(RMAX)
-  return(jr[idx - 1])
-}
-# make sure there are no change in sign in angle for fits
-psiFitSign <- function(rphi) {
-  if(nrow(rphi) == 1) return(rphi)
-  idx <- order(rphi$r)
-  rphi <- rphi[idx,]
-  rphi$phi[2:length(rphi$phi)] <- sapply(2:length(rphi$phi), function(i) {
-    if(rphi$phi[1] * rphi$phi[i] < 0) {
-      if(rphi$phi[1] > 0) return(rphi$phi[i] + 360)
-      else return(rphi$phi[i] - 360)
-    } else return(rphi$phi[i])
-  })
-  # need to preserve the original order
-  rphi[idx,] <- rphi
-  return(rphi)
+  else return(jr[idx - 2])
 }
 # fit in the Jansonius space from points
-jfit <- function(xy, bscx, bscy, msl0, mphi0) {
-  xy$x <- xy$x - bscx
-  xy$y <- xy$y - bscy
-  rphi <- psiFitSign(jpolar(xy))
-  if(nrow(rphi) < 3) {
-    phi0 <- mean(rphi$phi)
-    sl <- 0
-  } else {
-    if(msl0 == 0) sllims <- c(-Inf, Inf)
-    if(msl0 > 0) sllims <- c(0, Inf)
-    if(msl0 < 0) sllims <- c(-Inf, 0)
-    # get hemifield
-    if(mean(rphi$phi) > 0) {
-      philims <- c(0, 180)
-      rphi$phi[rphi$phi < 0] <- rphi$phi[rphi$phi < 0] + 360
-    } else {
-      philims <- c(-180, 0)
-      rphi$phi[rphi$phi > 0] <- rphi$phi[rphi$phi > 0] - 360
-    }
-    cost <- function(par) sum((rphi$phi - jfphi(rphi$r, par[1], par[2]))^2)
-    fit <- optim(c(mphi0, msl0), cost, method = "L-BFGS-B",
-                 lower = c(philims[1], sllims[1]), upper = c(philims[2], sllims[2]))$par
-    phi0 <- fit[1]
-    sl <- fit[2]
+jfit <- function(xy, bscx, bscy, type, midfit) {
+  region <- getRegion(xy, bscx, bscy)[1] # all points should be on the same region
+  rphi <- jpolar(xy, bscx, bscy)
+  if(region == JREGION[1]) { # superior nasal
+    if(type == "mid") sllims <- c(0, Inf)
+    if(type == "min") sllims <- c(0, midfit$sl)
+    if(type == "max") sllims <- c(midfit$sl, Inf)
+    if(type == "mid") philims <- c(60, 180)
+    if(type == "min") philims <- c(60, midfit$phi0)
+    if(type == "max") philims <- c(midfit$phi0, 180)
   }
-  # set maximum r to where the path crosses the y-axis ...
-  rmax <- zeroCross(phi0, sl, bscy)
-  # or at the end of the first cycle
-  jr <- seq(RMIN, rmax, by = RES)
-  xyfit <- modcartinv(cart(data.frame(r = jr, phi = jfphi(jr, phi0, sl))))
-  xyfit$x <- xyfit$x + bscx
-  xyfit$y <- xyfit$y + bscy
-  rphifit <- polar(xyfit)
-  idx <- which(rphifit$r[2:length(rphifit$r)] >= REFRAD & abs(diff(rphifit$phi)) > 180)
-  if(length(idx) > 0 && rmax > rphifit$r[idx[1]]) rmax <- rphifit$r[idx[1]]
+  if(region == JREGION[2]) { # inferior nasal
+    if(type == "mid") sllims <- c(-Inf, 0)
+    if(type == "min") sllims <- c(-Inf, midfit$sl)
+    if(type == "max") sllims <- c(midfit$sl, 0)
+    if(type == "mid") philims <- c(-179.9, -60)
+    if(type == "min") philims <- c(-60, midfit$phi0)
+    if(type == "max") philims <- c(midfit$phi0, -60)
+  }
+  if(region == JREGION[3]) { # superior temporal
+    sllims <- c(0, 0)
+    if(type == "mid") philims <- c(0, 59.9)
+    if(type == "min") philims <- c(0, midfit$phi0)
+    if(type == "max") philims <- c(midfit$phi0, 59.9)
+  }
+  if(region == JREGION[4]) { # inferior temporal
+    sllims <- c(0, 0)
+    if(type == "mid") philims <- c(-59.9, 0)
+    if(type == "min") philims <- c(-59.9, midfit$phi0)
+    if(type == "max") philims <- c(midfit$phi0, 0)
+  }
+  if(nrow(xy) >= MINFITPOINTS) {
+    fit <- lm(phi ~ r, data = rphi)$coefficients
+    phi0 <- as.numeric(fit[1])
+    sl <- as.numeric(fit[2])
+  } else {
+    fit <- defaultFit(xy, bscx, bscy, type, NULL)
+    phi0 <- fit$phi0
+    sl <- fit$sl
+  }
+  if(sl < sllims[1] | sl > sllims[2]) {
+    # if wrong slope, then slope = 0
+    sl <- sllims[which.min(abs(sl - sllims))]
+    phi0 <- mean(rphi$phi) - sl * mean(rphi$r)
+  }
+  if(phi0 < philims[1] | phi0 > philims[2]) {
+    # if wrong phi0, then fall to the closest inside the range and fit slope
+    phi0 <- philims[which.min(abs(philims - phi0))]
+    sl <- as.numeric(lm(I(phi - phi0) ~ 0 + r, data = rphi)$coefficients)
+    if(sl < sllims[1] | sl > sllims[2]) sl <- sllims[which.min(abs(sl - sllims))]
+  }
+  if(phi0 <= -180 & phi0 > 180) stop(paste("wrong phi:", phi0))
+  # set maximum r to where the path crosses the y-axis
+  rmax <- regionLimit(phi0, sl, bscx, bscy)
   return(list(phi0 = phi0, sl = sl, rmax = rmax, diff = rphi$phi - jfphi(rphi$r, phi0, sl)))
 }
 # return fits when there are not enough boundary points for a reasonable estimate
-defaultFit <- function(xy, bscx, bscy, fit, phi0) {
-  xy$x <- xy$x - bscx
-  xy$y <- xy$y - bscy
-  rphi <- psiFitSign(jpolar(xy))
-  # if not set, then calculate
-  if(is.null(phi0)) phi0 <- mean(rphi$phi) - fit$sl * (mean(rphi$r) - RMIN)
-  edgefit <- list(phi0 = phi0, sl = fit$sl)
-  # set maximum r to where the path crosses the y-axis ...
-  edgefit$rmax <- zeroCross(edgefit$phi0, edgefit$sl, bscy)
-  if(edgefit$rmax > RMAX) edgefit$rmax <- RMAX
-  edgefit$diff <- rphi$phi - jfphi(rphi$r, edgefit$phi0, edgefit$sl)
-  return(edgefit)
+defaultFit <- function(xy, bscx, bscy, type, sl) {
+  region <- getRegion(xy, bscx, bscy)[1] # all regions must be equal
+  rphi <- jpolar(xy, bscx, bscy)
+  if(region == JREGION[1]) { # superior nasal
+    sl <- 2
+    philims <- c(60, 180)
+  }
+  if(region == JREGION[2]) { # inferior nasal
+    sl <- -2
+    philims <- c(-179.9, -60)
+  }
+  if(region == JREGION[3]) { # superior temporal
+    sl <- 0
+    philims <- c(0, 59.9)
+  }
+  if(region == JREGION[4]) { # inferior temporal
+    sl <- 0
+    philims <- c(-59.9, 0)
+  }
+  if(nrow(xy) < MINFITPOINTS) {
+    if(type == "mid") phi0 <- mean(rphi$phi) - sl * mean(rphi$r)
+    if(type == "min") phi0 <- mean(rphi$phi) - sl * mean(rphi$r) - DPHI
+    if(type == "max") phi0 <- mean(rphi$phi) - sl * mean(rphi$r) + DPHI
+  } else {
+    if(type == "mid") phi0 <- mean(rphi$phi) - sl * mean(rphi$r)
+    if(type == "min") phi0 <- rphi$phi[which.min(rphi$phi)] - sl * rphi$r[which.min(rphi$phi)]
+    if(type == "max") phi0 <- rphi$phi[which.max(rphi$phi)] - sl * rphi$r[which.max(rphi$phi)]
+  }
+  if(phi0 < philims[1]) phi0 <- philims[1]
+  if(phi0 > philims[2]) phi0 <- philims[2]
+  fitmax <- regionLimit(phi0, sl, bscx, bscy)
+  idx <- which(sign(phi0) != sign(jfphi(rphi$r, phi0, sl)))
+  if(length(idx) > 0) {
+    if(fitmax < RMIN && any(rphi$r[idx] > fitmax)) {
+      sl <- 0
+      phi0 <- philims[which.min(abs(philims - phi0))]
+      fitmax <- regionLimit(phi0, sl, bscx, bscy)
+    }
+  }
+  fit <- list(phi0 = phi0, sl = sl, rmax = fitmax)
+  if(fit$rmax > RMAX) fit$rmax <- RMAX
+  fit$diff <- rphi$phi - jfphi(rphi$r, fit$phi0, fit$sl)
+  return(fit)
 }
 # obtain alpha hull for a scotoma
-outerHull <- function(xy) {
+outerPoints <- function(xy) {
   # find endpoints of the Voronoi edges; i.e., boundless extremes
+  if(length(unique(xy$x)) == 1 | length(unique(xy$y)) == 1) return(1:nrow(xy))
   dd <- deldir(xy)
-  return(c(dd$dirsgs$ind1[dd$dirsgs$bp1], dd$dirsgs$ind2[dd$dirsgs$bp2]))
+  return(unique(c(dd$dirsgs$ind1[dd$dirsgs$bp1], dd$dirsgs$ind2[dd$dirsgs$bp2])))
+}
+# initial point is the one closest to the center of the blind spot, then
+# sort anti-clockwise with respect to the mean of the cloud of points
+outerHull <- function(xy, bscx, bscy) {
+  rphi <- jpolar(xy, bscx, bscy)
+  region <- getRegion(xy, bscx, bscy)[1]
+  idxhull <- outerPoints(xy)
+  # get points in the perimetry
+  xy <- xy[idxhull,]
+  xy <- xy[order(atan2(xy$x - mean(xy$x), xy$y - mean(xy$y)), decreasing = TRUE),]
+  if(region == JREGION[1] || region == JREGION[2]) idxStart <- which(xy$x == max(xy$x))
+  else idxStart <- which(xy$x == min(xy$x))
+  idxStart <- idxStart[which.min(rphi$r[idxStart])]
+  if(idxStart != 1) xy <- xy[c(idxStart:nrow(xy), 1:(idxStart - 1)),]
+  rphi <- jpolar(xy, bscx, bscy)
+  w <- as.data.frame(owin(poly = xy)$bdry)
+  if(is.empty(w)) w <- xy
+  rphih <- jpolar(w, bscx, bscy)
+  coeff <- lm(phi ~ r, data = rphih)$coefficients
+  idxmin <- rphi$phi - (coeff[1] + coeff[2] * rphi$r) < 0
+  idxmax <- rphi$phi - (coeff[1] + coeff[2] * rphi$r) >= 0
+  xymin <- xy[idxmin,]
+  rphimin <- rphi[idxmin,]
+  xymax <- xy[idxmax,]
+  rphimax <- rphi[idxmax,]
+  if(region == JREGION[1] || region == JREGION[3]) {
+    idx <- which(xymax$y == min(xymax$y))
+    idx <- sort(c(which(xymax$y > min(xymax$y)), idx[which.min(rphimax$r[idx])]))
+    xymax <- xymax[idx,]
+    rphimax <- rphimax[idx,]
+  } else {
+    idx <- which(xymin$y == max(xymin$y))
+    idx <- sort(c(which(xymin$y < max(xymin$y)), idx[which.min(rphimin$r[idx])]))
+    xymin <- xymin[idx,]
+    rphimin <- rphimin[idx,]
+  }
+  return(list(xymin = xymin, xymax = xymax))
+}
+# initial point is the one closest to the center of the blind spot, then
+# sort anti-clockwise with respect to the mean of the cloud of points
+convexHull <- function(locs, bscx, bscy) {
+  idxhull <- chull(locs)
+  locs <- locs[idxhull,]
+  idxhull <- idxhull[order(atan2(locs$x - mean(locs$x), locs$y - mean(locs$y)), decreasing = TRUE)]
+  idxStart <- which.min((locs$x[idxhull] - bscx)^2 + (locs$y[idxhull] - bscy)^2)
+  return(c(tail(idxhull, -idxStart), head(idxhull, idxStart)))
 }
 # returns the minimum and maximum boundary points of the scotoma
 boundaryFits <- function(xy, bscx, bscy, resolution) {
-  fitmid <- jfit(xy, bscx, bscy, 0, 0) # fit the middle scotoma path
   if(nrow(xy) < MINFITPOINTS) {
-    fitmin <- defaultFit(xy, bscx, bscy, fitmid, fitmid$phi0 - DPHI)
-    fitmax <- defaultFit(xy, bscx, bscy, fitmid, fitmid$phi0 + DPHI)
+    fitmid <- defaultFit(xy, bscx, bscy, "mid", 0)
+    fitmin <- defaultFit(xy, bscx, bscy, "min", 0)
+    fitmax <- defaultFit(xy, bscx, bscy, "max", 0)
   } else {
-    # find the indices of the locations forming part of the alpha hull
-    idxhull <- outerHull(xy)
-    minbdry <- which(fitmid$diff[idxhull] < 0)
-    maxbdry <- which(fitmid$diff[idxhull] > 0)
-    xymin <- xy[idxhull[minbdry],]
-    xymax <- xy[idxhull[maxbdry],]
-    if(nrow(xymin) < MINFITPOINTS)
-      fitmin <- defaultFit(xymin, bscx, bscy, fitmid, NULL)
-    else
-      fitmin <- jfit(xymin, bscx, bscy, fitmid$sl, fitmid$phi0)
-    if(nrow(xymax) < MINFITPOINTS)
-      fitmax <- defaultFit(xymax, bscx, bscy, fitmid, NULL)
-    else
-      fitmax <- jfit(xymax, bscx, bscy, fitmid$sl, fitmid$phi0)
+    fitmid <- jfit(xy, bscx, bscy, "mid", NULL) # fit the middle scotoma path
+    # find the indices of the locations forming part of the outer hull
+    bdry <- outerHull(xy, bscx, bscy)
+    fitmin <- jfit(bdry$xymin, bscx, bscy, "min", fitmid)
+    fitmax <- jfit(bdry$xymax, bscx, bscy, "max", fitmid)
   }
+  fitmid <- averagePath(fitmin, fitmax, bscx, bscy, xy)
   return(list(fitmin = fitmin, fitmid = fitmid, fitmax = fitmax))
 }
 # Build a polygon delimiting the scotoma
 scotomaPolygon <-function(minpath, maxpath, bscx, bscy) {
-  r <- seq(RMIN, RMAX, by = RES)
+  r <- seq(RES, RMAX, by = RES)
   xymin <- minpath(r)
   xymax <- maxpath(r)
   polywin <- tryCatch(owin(poly = rbind(xymax[nrow(xymax):1,], xymin)), error = function(e) NULL)
@@ -302,17 +388,9 @@ scotomaPolygon <-function(minpath, maxpath, bscx, bscy) {
 # each for the edges, and one to generate normal vectors at each point
 # of the mid path
 scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
-  # helper to create min and max scotoma paths
-  pathMaker <- function(fit, bscx, bscy)
-    return(function(r) {
-      xy <- cart(fphi(r, fit))
-      xy$x <- xy$x + bscx
-      xy$y <- xy$y + bscy
-      return(xy)
-    })
   # returns a function that computes the linear model of the normal at a point r
   normal <- function(path) {
-    r <- seq(RMIN, RMAX, by = RES)
+    r <- seq(RES, RMAX, by = RES)
     nxy <- path(r)
     nxy$r <- sqrt(nxy$x^2 + nxy$y^2)
     nxy$nx <- NA
@@ -328,8 +406,10 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
     return(function(r) {
       xy <- path(r)
       r <- polar(xy)$r
-      nx <- approx(nxy$r, nxy$nx, r, yleft = nxy$nx[1], yright = nxy$nx[length(nxy$nx)])$y
-      ny <- approx(nxy$r, nxy$ny, r, yleft = nxy$ny[1], yright = nxy$ny[length(nxy$ny)])$y
+      nx <- approx(nxy$r, nxy$nx, r, yleft = NA, yright = NA)$y
+      ny <- approx(nxy$r, nxy$ny, r, yleft = NA, yright = NA)$y
+      nx[is.na(nx)] <- nxy$nx[which.min(abs(nxy$r - r[is.na(nx)]))]
+      ny[is.na(ny)] <- nxy$ny[which.min(abs(nxy$r - r[is.na(ny)]))]
       return(data.frame(x = xy$x, y = xy$y, nx = nx, ny = ny))
     })
   }
@@ -338,12 +418,19 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
   fitmin <- bdry$fitmin
   fitmid <- bdry$fitmid
   fitmax <- bdry$fitmax
-  rcross <- (fitmin$phi0 - fitmax$phi0) / (fitmax$sl - fitmin$sl) + RMIN
-  if(rcross <= RMIN) rcross <- RMAX
+  if(fitmax$sl != fitmin$sl) rcross <- (fitmin$phi0 - fitmax$phi0) / (fitmax$sl - fitmin$sl)
+  else rcross <- 0
   # if min and max paths cross, then set rmax of all paths to the cross point
   if(rcross > 0) {
+    fitmid$phi0 <- (fitmin$phi0 + fitmax$phi0) / 2
+    fitmid$sl <- (fitmin$sl + fitmax$sl) / 2
+    xy <- locs[locs$scotoma == scotoma, c("x", "y")]
+    xy$x <- xy$x - bscx
+    xy$y <- xy$y - bscy
+    rphi <- jpolar(xy, bscx, bscy)
+    fitmid$diff <- mean(rphi$phi - jfphi(rphi$r, fitmid$phi0, fitmid$sl))
+    fitmid$rmax <- rcross
     if(fitmin$rmax > rcross) fitmin$rmax <- rcross
-    if(fitmid$rmax > rcross) fitmid$rmax <- rcross
     if(fitmax$rmax > rcross) fitmax$rmax <- rcross
   }
   minpath <- pathMaker(fitmin, bscx, bscy)
@@ -355,9 +442,17 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
               max = maxpath, maxnorm = normal(maxpath),
               fits = fits, poly = scotomaPolygon(minpath, maxpath, bscx, bscy)))
 }
+# average path between a maximum and a minimum paths
+averagePath <- function(fitmin, fitmax, bscx, bscy, xy) {
+  fit <- list(phi0 = (fitmin$phi0 + fitmax$phi0) / 2, sl = (fitmin$sl + fitmax$sl) / 2)
+  rphi <- jpolar(xy, bscx, bscy)
+  fit$rmax <- regionLimit(fit$phi0, fit$sl, bscx, bscy)
+  fit$diff <- rphi$phi - jfphi(rphi$r, fit$phi0, fit$sl)
+  return(fit)
+}
 # returns a polygon delimiting the region for each scotoma
 extendScotoma <- function(locs, path, bscx, bscy, rmax, resolution, extent) {
-  r <- seq(RMIN, RMAX, by = RES)
+  r <- seq(RES, RMAX, by = RES)
   xymin <- path$minnorm(r)
   xymax <- path$maxnorm(r)
   xmin <- xymin$x - extent * xymin$nx
@@ -365,8 +460,8 @@ extendScotoma <- function(locs, path, bscx, bscy, rmax, resolution, extent) {
   xmax <- xymax$x + extent * xymax$nx
   ymax <- xymax$y + extent * xymax$ny
   # if change of sign, then remove
-  ymin[sign(xymin$y[which(r >= 6)[1]] * ymin) < 0] <- 0
-  ymax[sign(xymax$y[which(r >= 6)[1]] * ymax) < 0] <- 0
+  ymin[sign(xymin$y[which(r >= REFRAD)[1]] * ymin) < 0] <- 0
+  ymax[sign(xymax$y[which(r >= REFRAD)[1]] * ymax) < 0] <- 0
   points <- data.frame(x = c(xmin, xmax[length(xmax):1]), y = c(ymin, ymax[length(ymax):1]))
   region <- tryCatch(setminus.owin(intersect.owin(owin(poly = points),
                                                   owin(poly = circularHull(bscx, bscy, rmax + OFFSET))),
@@ -384,6 +479,78 @@ locsRegions <- function(locs, paths, bscx, bscy, resolution, extent, rmax) {
   for(reg in 1:length(regions))
     region[regions[[reg]]] <- reg
   return(region)
+}
+# locations from files (e.g., OCT): the initial end points for testing segments
+octIniLocs <- function(bscx, bscy, refCenter, r, npts, region) {
+  rotation <- atan2(bscy, abs(bscx))
+  npts <- 2 * npts
+  angles <- seq(0, pi * (1 - 1 / npts), by = 2 * pi / npts) + rotation + pi / npts
+  if(region == "in" | region == "it") angles <- sort(angles - pi, decreasing = TRUE)
+  else angles <- sort(angles)
+  return(data.frame(x = refCenter$x + r * cos(angles), y = refCenter$y + r * sin(angles)))
+}
+octEndLocs <- function(bscx, bscy, fitmid, poly, npts) {
+  midpath <- fitmid(seq(RES, RMAX, by = RES))
+  midpath <- midpath[inside.owin(midpath$x, midpath$y, poly),]
+  r <- polar(data.frame(x = midpath$x - bscx, y = midpath$y - bscy))$r
+  return(fitmid(seq(min(r), max(r), length.out = npts + 2)[2:(npts + 1)]))
+}
+# locations to test nasal step
+nasIniLocs <- function(r, npts, region) {
+  angles <- pi / 180 * seq(145, 175, length.out = npts)
+  if(region == "in" | region == "it") angles <- -angles
+  return(data.frame(x = r * cos(angles), y = r * sin(angles)))
+}
+nasEndLocs <- function(fitmid, npts, region) {
+  angles <- seq(145, 175, length.out = npts)
+  if(region == "in" | region == "it") angles <- -angles
+  midpath <- fitmid(seq(RES, RMAX, by = RES))
+  phi <- polar(data.frame(x = midpath$x, y = midpath$y))$phi
+  return(midpath[sapply(angles, function(angle) return(which.min(abs(phi - angle)))),])
+}
+segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent, npriorseg) {
+  lapply(1:npts, function(i) {
+    by <- resolution / sqrt((pts1$x[i] - pts0$x[i])^2 + (pts1$y[i] - pts0$y[i])^2)
+    to <- 1 + extent / sqrt((pts1$x[i] - pts0$x[i])^2 + (pts1$y[i] - pts0$y[i])^2)
+    t <- seq((1 - by * floor(1 / by)) / 2, 1, by = by)
+    t[1] <- 0
+    t[length(t)] <- 1
+    t <- c(t, seq(1 + by, to, by = by))
+    locs <- data.frame(x = (1 - t) * pts0$x[i] + t * pts1$x[i],
+                       y = (1 - t) * pts0$y[i] + t * pts1$y[i],
+                       region = region, type = TYPE[4], segment = npriorseg + rep(i, length(t)))
+    locs$type[t == 0] <- TYPE[1]
+    locs$type[t == 1] <- type
+    return(locs)
+  })
+}
+# select test locations from segments
+fileTestLocs <- function(bscx, bscy, priorLocs, paths, refCenter, refRadius, refPoints, resolution, extent) {
+  # for each scotoma
+  locs <- do.call(rbind, lapply(1:length(paths), function(scotoma) {
+    # gather locations on segments connecting the OCT scotoma to the papillomacular bundle
+    locsScotoma <- priorLocs[priorLocs$scotoma == scotoma,]
+    region <- getRegion(locsScotoma, bscx, bscy)[1]
+    # get the polygon defining the testing region
+    # get the mean path
+    fitmid <- pathMaker(averagePath(paths[[scotoma]]$fits$min, paths[[scotoma]]$fits$max, bscx, bscy,
+                                     priorLocs[priorLocs$scotoma == scotoma,]), bscx, bscy)
+    idxhull <- convexHull(locsScotoma, bscx, bscy)
+    poly <- intersect.owin(paths[[scotoma]]$poly,
+                           owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)),
+                                yrange = c(min(locsScotoma$y), max(locsScotoma$y))))
+    poly <- union.owin(poly, owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)), yrange = c(-1000, 1000)))
+    pts0 <- octIniLocs(bscx, bscy, refCenter, refRadius, refPoints, region)
+    pts1 <- octEndLocs(bscx, bscy, fitmid, poly, refPoints)
+    locs <- do.call(rbind, segmentLocs(scotoma, TYPE[2], refPoints, pts0, pts1, resolution, extent, 0))
+    # next, gather locations to test nasal step damage
+    pts0 <- nasIniLocs(refPoints, refPoints, region)
+    pts1 <- nasEndLocs(fitmid, refPoints, region)
+    locs <- rbind(locs, do.call(rbind, segmentLocs(scotoma, TYPE[3], refPoints, pts0, pts1,
+                                                   resolution, extent, refPoints)))
+    return(locs)
+  }))
+  return(locs)
 }
 # computes the area of a test region
 regionArea <- function(locs, resolution, region)
