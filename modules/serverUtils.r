@@ -24,6 +24,9 @@ parseMessage <- function(msg, appParams) {
      cmd != "opiMapInit" &
      cmd != "opiMapOpenNewLocs" &
      cmd != "opiMapStepRun" &
+     cmd != "opiEnfaceInit" &
+     cmd != "opiEnfaceOpenNewLocs" &
+     cmd != "opiEnfaceStepRun" &
      cmd != "opiDepthInit" &
      cmd != "opiDepthStepRun" &
      cmd != "opiDepthCatchTrial" &
@@ -85,6 +88,17 @@ parseMessage <- function(msg, appParams) {
     pars <- opiMapInitParams(msg)
   }
   if(cmd == "opiMapStepRun") if(length(msg) != 1) return(NULL)
+  # Scotoma depth perimetry
+  if(cmd == "opiDepthInit") {
+    if(length(msg) != 3) return(NULL)
+    pars <- opiDepthInitParams(msg)
+  }
+  # Scotoma mapping perimetry
+  if(cmd == "opiEnfaceInit") {
+    if(length(msg) != 3) return(NULL)
+    pars <- opiEnfaceInitParams(msg)
+  }
+  if(cmd == "opiEnfaceStepRun") if(length(msg) != 1) return(NULL)
   # Scotoma depth perimetry
   if(cmd == "opiDepthInit") {
     if(length(msg) != 3) return(NULL)
@@ -164,19 +178,22 @@ opiHeightInitParams <- function(msg)
 # OPI circle perimetry parameters
 opiCircleInitParams <- function(msg)
   return(list(eye = msg[2], nreps = as.numeric(msg[3])))
-# OPI circle perimetry parameters
+# OPI map perimetry parameters
 opiMapInitParams <- function(msg)
   return(list(eye = msg[2], nreps = as.numeric(msg[3])))
-# OPI circle perimetry parameters
+# OPI enface perimetry parameters
+opiEnfaceInitParams <- function(msg)
+  return(list(eye = msg[2], nreps = as.numeric(msg[3])))
+# OPI depth perimetry parameters
 opiDepthInitParams <- function(msg)
   return(list(eye = msg[2], algorithm = msg[3]))
+# OPI kinetic perimetry parameters
+opiKineticInitParams <- function(msg)
+  return(list(eye = msg[2]))
 # OPI static automated catch trial parameters
 opiDepthCatchTrialParams <- function(msg)
   return(list(x = as.numeric(msg[2]), y = as.numeric(msg[3]),
               size = as.numeric(msg[4]), db = as.numeric(msg[5])))
-# OPI circle perimetry parameters
-opiKineticInitParams <- function(msg)
-  return(list(eye = msg[2]))
 # prior PMF
 prior_pmf <- function(domain, m, s) {
   pmf <- dnorm(domain, m, sd = s)

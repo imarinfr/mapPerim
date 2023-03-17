@@ -10,7 +10,7 @@ offset <- 0.5
 score <- 0
 scotomaCol <- "#FF000040"
 
-subj <- read.csv("/Users/imarinfr/06.optocom/03.software/mapPerim/results/test02_map.csv")[23,]
+subj <- read.csv("/Users/imarinfr/06.optocom/03.software/mapPerim/results/1055_map.csv")[5,]
 
 locs <- getPriorTestLocations(subj, "map")
 points <- ppp(locs$x, locs$y,
@@ -22,7 +22,7 @@ tiles <- tess$tiles
 locs <- filterScotomata(scotomata(locs, subj$bscx, subj$bscy, tiles), score)
 
 if(max(locs$scotoma) > 0) {
-  paths <- lapply(1:max(locs$scotoma), function(scotoma) return(scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, subj$resolution)))
+  paths <- lapply(1:max(locs$scotoma), function(scotoma) return(scotomaPaths(locs, subj$bscx, subj$bscy, scotoma)))
   paths <- paths[!sapply(paths, is.null)]
 }
 

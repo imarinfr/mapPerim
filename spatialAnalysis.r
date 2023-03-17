@@ -25,7 +25,7 @@ locs <- filterScotomata(scotomata(locs, subj$bscx, subj$bscy, tiles), score)
 
 if(max(locs$scotoma) > 0) {
   paths <- lapply(1:max(locs$scotoma), function(scotoma)
-    return(scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, resolution)))
+    return(scotomaPaths(locs, subj$bscx, subj$bscy, scotoma)))
   paths <- paths[!sapply(paths, is.null)]
 }
 rpath <- seq(RMIN, RMAX, by = RES)

@@ -46,15 +46,6 @@ getResults <- function(dat) {
   locs <- read.csv(fname, stringsAsFactors = FALSE)
   return(list(record = record, res = res, locs = locs))
 }
-# for map perimetry, obtain the scotomata
-processScotomata <- function(record, locs) {
-  r <- max(sqrt((locs$x - record$bscx)^2 + (locs$y - record$bscy)^2))
-  locs$scotoma <- 0
-  tiles <- dirichlet(ppp(locs$x, locs$y, setminus.owin(
-    owin(poly = circularHull(record$bscx, record$bscy, r + OFFSET)),
-    owin(poly = innerHull(record$bscx, record$bscy)))))$tiles
-  return(filterScotomata(scotomata(locs, record$bscx, record$bscy, tiles), record$score))
-}
 # show plot
 showPlot <- function(record, locs, cs = 1, ps = 9, new = FALSE) {
   if(is.null(locs)) return(NULL)
@@ -66,6 +57,7 @@ showPlot <- function(record, locs, cs = 1, ps = 9, new = FALSE) {
   if(record$testType == "sap") showPlotSap(record, locs, ps, new)
   if(record$testType == "circle") showPlotCircle(record, locs, cs, ps, new)
   if(record$testType == "map") showPlotMap(record, locs, cs, ps, new)
+  if(record$testType == "enface") showPlotEnface(record, locs, cs, ps, new)
   if(record$testType == "depth") showPlotDepth(record, locs, cs, ps, new)
   if(record$testType == "kinetic") showPlotKinetic(record, locs, cs, ps, new)
   if(record$testType == "map") removeModal()
@@ -86,7 +78,6 @@ showPlotSap <- function(record, locs, ps, new) {
 }
 # plot for circle perimetry
 showPlotCircle <- function(record, locs, sc, ps, new) {
-  offset <- sc * 1.0
   cexSmall <- sc * 0.5
   cexBig <- sc * 1.5
   templatePlotCircle(eye = record$eye, bscx = record$bscx, bscy = record$bscy, ps = ps, new = new)
@@ -103,30 +94,53 @@ showPlotCircle <- function(record, locs, sc, ps, new) {
 }
 # plot for map perimetry
 showPlotMap <- function(record, locs, sc, ps, new) {
-  offset <- sc * 0.5
-  cexSmall <- sc * 0.05
-  cexBig <- sc * 0.25
+  cexSmall <- sc * 0.5
+  cexBig <- sc * 0.75
   scotomaCol <- "#FF000040"
   templatePlot(record$eye, record$bscx, record$bscy, record$rmin,
                record$rmax, record$xmin, record$xmax, record$ymin, record$ymax,
                ltyBdry = 2, ps = ps, new = new)
   idxscotoma <- unique(locs$scotoma[locs$scotoma > 0])
-  paths <- lapply(idxscotoma, function(scotoma)
-    scotomaPaths(locs, record$bscx, record$bscy, scotoma, record$resolution))
+  paths <- lapply(idxscotoma, function(scotoma) scotomaPaths(locs, record$bscx, record$bscy, scotoma))
   if(length(idxscotoma) > 0) for(scotoma in 1:length(idxscotoma)) {
     poly <- paths[[scotoma]]$poly
     if(record$eye == "L") poly <- affine(poly, mat = diag(c(-1, 1)))
-    plot(poly, add = TRUE, col = scotomaCol, border = scotomaCol)
+    plot(poly, add = TRUE, col = scotomaCol, border = NA)
   }
   if(record$eye == "L") locs$x <- -locs$x
   seen <- locs$level == 1
   notSeen <- locs$level < 1
-  if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray75")
+  if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray25")
   locs <- locs[notSeen,]
   cols <- rep("#FDAE61", nrow(locs))
   cols[locs$level == 0] <- "#A50026"
   points(locs$x, locs$y, pch = 19, cex = cexBig,  col = cols)
 }
+
+# plot for enface perimetry
+showPlotEnface <- function(record, locs, sc, ps, new) {
+  cexSmall <- sc * 0.5
+  cexBig <- sc * 0.75
+  scotomaCol <- "#FF000040"
+  templatePlot(record$eye, record$bscx, record$bscy, record$rmin, record$rmax,
+               record$xmin, record$xmax, record$ymin, record$ymax,
+               ltyBdry = 2, ps = ps, new = new)
+  jxaxis <- rbind(data.frame(x = c(record$bscx, RMAX), y = c(record$bscy, record$bscy)),
+                  pathMaker(list(phi0 = 180, sl = 0, rmax = RMAX), record$bscx, record$bscy)(seq(0, RMAX, by = RES)))
+  jxaxis <- jxaxis[jxaxis$x >= record$xmin & jxaxis$x <= record$xmax &
+                   jxaxis$x >= -record$rmax & jxaxis$x <= record$rmax,]
+  if(record$eye == "L") jxaxis$x <- -jxaxis$x
+  lines(jxaxis, lwd = 2, col = "black")
+  if(record$eye == "L") locs$x <- -locs$x
+  seen <- locs$level == 1
+  notSeen <- locs$level < 1
+  if(any(seen)) points(locs$x[seen], locs$y[seen], pch = 19, cex = cexSmall, col = "gray15")
+  locs <- locs[notSeen,]
+  cols <- rep("#FDAE61", nrow(locs))
+  cols[locs$level == 0] <- "#A50026"
+  points(locs$x, locs$y, pch = 19, cex = cexBig,  col = cols)
+}
+
 # plot for Depth perimetry
 showPlotDepth <- function(record, locs, sc, ps, new) {
   cexBig <- sc * 0.75
@@ -165,6 +179,8 @@ generateReport <- function(record, res, locs) {
       return(generateReportCircle(record, res))
     if(record$testType == "map")
       return(generateReportMap(record, res, locs))
+    if(record$testType == "enface")
+      return(generateReportEnface(record, res, locs))
     if(record$testType == "depth")
       return(generateReportDepth(record, res, locs))
     if(record$testType == "kinetic")
@@ -204,40 +220,40 @@ generateReportSap <- function(record, res) {
   if(rtm != "") rtm <- paste(rtm, "ms")
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # patient info
-  txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
-  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
-  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
-  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
-  txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
-  txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
+  txt <- paste0("<strong>Patient ID:</strong> ", id, "<br/>")
+  txt <- paste0(txt, "<strong>Eye:</strong> ", eye, "<br/>")
+  txt <- paste0(txt, "<strong>Date:</strong> ", date, "<br/>")
+  txt <- paste0(txt, "<strong>Time:</strong> ", time, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Age:</strong> ", age, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Type:</strong> ", type, "<br/><br/>")
   # test info
-  txt <- paste(txt, "<strong>Device:</strong>", machine, "<br/>")
-  txt <- paste(txt, "<strong>Algorithm:</strong>", algorithm, "<br/>")
+  txt <- paste0(txt, "<strong>Device:</strong> ", machine, "<br/>")
+  txt <- paste0(txt, "<strong>Algorithm:</strong> ", algorithm, "<br/>")
   if(algorithm == "Staircase")
-    txt <- paste(txt, "<strong>TODO</strong><br/>")
+    txt <- paste0(txt, "<strong>TODO:</strong> <br/>")
   else if(algorithm == "Full Threshold")
-    txt <- paste(txt, "<strong>TODO</strong><br/>")
+    txt <- paste0(txt, "<strong>TODO:</strong> <br/>")
   else if(algorithm == "ZEST") {
     if(stopType == "N")
-      txt <- paste(txt, "<strong>Stop Type:</strong> Num Pres.<br/>")
+      txt <- paste0(txt, "<strong>Stop Type:</strong> Num Pres.<br/>")
     if(stopType == "S")
-      txt <- paste(txt, "<strong>Stop Type:</strong> Standard Dev.<br/>")
+      txt <- paste0(txt, "<strong>Stop Type:</strong> Standard Dev.<br/>")
     if(stopType == "H")
-      txt <- paste(txt, "<strong>Stop Type:</strong> Entropy<br/>")
-    txt <- paste(txt, "<strong>Stop Value:</strong>", stopValue, "dB<br/>")
+      txt <- paste0(txt, "<strong>Stop Type:</strong> Entropy<br/>")
+    txt <- paste0(txt, "<strong>Stop Value:</strong> ", stopValue, "dB<br/>")
   }
   txt <- paste0(txt, "<br/>")
   # False positives and negatives
-  txt <- paste(txt, "<strong>False Positives:</strong>", fp, "of", fpt)
+  txt <- paste0(txt, "<strong>False Positives:</strong> ", fp, " of ", fpt)
   txt <- paste0(txt, " (", fpp, "%)<br/>")
-  txt <- paste(txt, "<strong>False Negatives:</strong>", fn, "of", fnt)
+  txt <- paste0(txt, "<strong>False Negatives:</strong> ", fn, " of ", fnt)
   txt <- paste0(txt, " (", fnp, "%)<br/><br/>")
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
+  txt <- paste0(txt, "<strong>Mean Response Time:</strong> ", rtm, "<br/>")
+  txt <- paste0(txt, "<strong>SD of Response Time:</strong> ", rtsd, "<br/><br/>")
   # Progress, test time and pause time
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
-  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
-  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<strong>Presentations:</strong> ", npres, "<br/>")
+  txt <- paste0(txt, "<strong>Test Time (mm:ss):</strong> ",  tttxt, "<br/>")
+  txt <- paste0(txt, "<strong>Pause Time (mm:ss):</strong> ", tptxt, "<br/>")
   txt <- paste0(txt, "<br/>")
   return(txt)
 }
@@ -266,22 +282,22 @@ generateReportCircle <- function(record, res) {
   if(rtm != "") rtm <- paste(rtm, "ms")
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # patient info
-  txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
-  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
-  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
-  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
-  txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
-  txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
+  txt <- paste0("<strong>Patient ID:</strong> ", id, "<br/>")
+  txt <- paste0(txt, "<strong>Eye:</strong> ", eye, "<br/>")
+  txt <- paste0(txt, "<strong>Date:</strong> ", date, "<br/>")
+  txt <- paste0(txt, "<strong>Time:</strong> ", time, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Age:</strong> ", age, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Type:</strong> ", type, "<br/><br/>")
   # test info
-  txt <- paste(txt, "<strong>Device:</strong>", machine, "<br/>")
-  txt <- paste(txt, "<strong>Suprathr level:</strong>", ddb, " dB<br/>")
-  txt <- paste(txt, "<strong>General height:</strong>", gh, " dB<br/>")
-  txt <- paste(txt, "<strong>Repetitions:</strong>", nreps, "<br/>")
+  txt <- paste0(txt, "<strong>Device:</strong> ", machine, "<br/>")
+  txt <- paste0(txt, "<strong>Suprathr level:</strong> ", ddb, " dB<br/>")
+  txt <- paste0(txt, "<strong>General height:</strong> ", gh, " dB<br/>")
+  txt <- paste0(txt, "<strong>Repetitions:</strong> ", nreps, "<br/>")
   txt <- paste0(txt, "<br/>")
   # Progress, test time and pause time
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
-  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
-  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<strong>Presentations:</strong> ", npres, "<br/>")
+  txt <- paste0(txt, "<strong>Test Time (mm:ss):</strong> ",  tttxt, "<br/>")
+  txt <- paste0(txt, "<strong>Pause Time (mm:ss):</strong> ", tptxt, "<br/>")
   txt <- paste0(txt, "<br/>")
   return(txt)
 }
@@ -295,7 +311,7 @@ generateReportMap <- function(record, res, locs) {
   type <- record$type
   machine <- record$machine
   nstages <- record$nstages
-  nscotomata <- record$nscotomata
+  nregions <- record$nregions
   npres <- nrow(res)
   # compute response time SD and mean
   rt <- res$time[which(res$seen == TRUE)]
@@ -310,27 +326,65 @@ generateReportMap <- function(record, res, locs) {
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # computes the area of the tested region and of scotomata
   regionArea <- sapply(1:max(locs$region), function(region) regionArea(locs, record$resolution, region))
-  scotomaArea <- sapply(1:max(locs$scotoma), function(scotoma) scotomaArea(locs, record$resolution, scotoma))
+  scotomaArea <- sapply(1:max(locs$region), function(region) scotomaArea(locs, record$resolution, region))
   regionArea <- regionArea[order(scotomaArea, decreasing = TRUE)]
   scotomaArea <- scotomaArea[order(scotomaArea, decreasing = TRUE)]
   # patient info
-  txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
-  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
-  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
-  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
-  txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
-  txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
+  txt <- paste0("<strong>Patient ID:</strong> ", id, "<br/>")
+  txt <- paste0(txt, "<strong>Eye:</strong> ", eye, "<br/>")
+  txt <- paste0(txt, "<strong>Date:</strong> ", date, "<br/>")
+  txt <- paste0(txt, "<strong>Time:</strong> ", time, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Age:</strong> ", age, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Type:</strong> ", type, "<br/><br/>")
   # get state text
-  txt <- paste(txt, "<strong>Number of stages:</strong>", nstages, "<br/>")
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
-  txt <- paste0(txt, "<strong>Number of Scotomata:</strong> ", nscotomata, "<br/>")
-  txt <- paste0(txt, scotomataTableHTML(nscotomata, regionArea, scotomaArea))
+  txt <- paste0(txt, "<strong>Num stages:</strong> ", nstages, "<br/>")
+  txt <- paste0(txt, "<strong>Presentations:</strong> ", npres, "<br/>")
+  txt <- paste0(txt, "<strong>Num test regions:</strong> ", nregions, "<br/>")
+  txt <- paste0(txt, scotomataTableHTML(nregions, regionArea, scotomaArea))
   # Response Times
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/>")
+  txt <- paste0(txt, "<strong>Mean Response Time:</strong> ", rtm, "<br/>")
+  txt <- paste0(txt, "<strong>SD of Response Time:</strong> ", rtsd, "<br/>")
   # test time and pause time
-  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
-  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<strong>Test Time (mm:ss):</strong> ",  tttxt, "<br/>")
+  txt <- paste0(txt, "<strong>Pause Time (mm:ss):</strong> ", tptxt, "<br/>")
+  return(txt)
+}
+
+# render map perimetry report
+generateReportEnface <- function(record, res, locs) {
+  id <- record$id
+  eye <- record$eye
+  date <- record$date
+  time <- record$time
+  age <- as.numeric(record$age)
+  type <- record$type
+  machine <- record$machine
+  npres <- nrow(res)
+  # compute response time SD and mean
+  rt <- res$time[which(res$seen == TRUE)]
+  if(length(rt) > 1) { # can only calculate SD if there are more than 2 response times available
+    rtm  <- round(mean(rt))
+    rtsd <- round(sd(rt))
+  } else rtsd <- rtm <- ""
+  # calculate test time and pause time
+  tttxt <- secsToMins(res$tt[length(res$tt)])  
+  tptxt <- secsToMins(res$tp[length(res$tp)])
+  if(rtm != "") rtm <- paste(rtm, "ms")
+  if(rtsd != "") rtsd <- paste(rtsd, "ms")
+  # patient info
+  txt <- paste0("<strong>Patient ID:</strong> ", id, "<br/>")
+  txt <- paste0(txt, "<strong>Eye:</strong> ", eye, "<br/>")
+  txt <- paste0(txt, "<strong>Date:</strong> ", date, "<br/>")
+  txt <- paste0(txt, "<strong>Time:</strong> ", time, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Age:</strong> ", age, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Type:</strong> ", type, "<br/><br/>")
+  # get state text
+  txt <- paste0(txt, "<strong>Presentations:</strong> ", npres, "<br/>")
+  txt <- paste0(txt, "<strong>Mean Response Time:</strong> ", rtm, "<br/>")
+  txt <- paste0(txt, "<strong>SD of Response Time:</strong> ", rtsd, "<br/>")
+  # test time and pause time
+  txt <- paste0(txt, "<strong>Test Time (mm:ss):</strong> ",  tttxt, "<br/>")
+  txt <- paste0(txt, "<strong>Pause Time (mm:ss):</strong> ", tptxt, "<br/>")
   return(txt)
 }
 # render depth perimetry report
@@ -365,40 +419,40 @@ generateReportDepth <- function(record, res, locs) {
   if(rtm != "") rtm <- paste(rtm, "ms")
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # patient info
-  txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
-  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
-  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
-  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
-  txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
-  txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
+  txt <- paste0("<strong>Patient ID:</strong> ", id, "<br/>")
+  txt <- paste0(txt, "<strong>Eye:</strong> ", eye, "<br/>")
+  txt <- paste0(txt, "<strong>Date:</strong> ", date, "<br/>")
+  txt <- paste0(txt, "<strong>Time:</strong> ", time, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Age:</strong> ", age, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Type:</strong> ", type, "<br/><br/>")
   # test info
-  txt <- paste(txt, "<strong>Device:</strong>", machine, "<br/>")
-  txt <- paste(txt, "<strong>Algorithm:</strong>", algorithm, "<br/>")
+  txt <- paste0(txt, "<strong>Device:</strong> ", machine, "<br/>")
+  txt <- paste0(txt, "<strong>Algorithm:</strong> ", algorithm, "<br/>")
   if(algorithm == "Staircase")
-    txt <- paste(txt, "<strong>TODO</strong><br/>")
+    txt <- paste0(txt, "<strong>TODO: </strong><br/>")
   else if(algorithm == "Full Threshold")
-    txt <- paste(txt, "<strong>TODO</strong><br/>")
+    txt <- paste0(txt, "<strong>TODO: </strong><br/>")
   else if(algorithm == "ZEST") {
     if(stopType == "N")
-      txt <- paste(txt, "<strong>Stop Type:</strong> Num Pres.<br/>")
+      txt <- paste0(txt, "<strong>Stop Type:</strong> Num Pres.<br/>")
     if(stopType == "S")
-      txt <- paste(txt, "<strong>Stop Type:</strong> Standard Dev.<br/>")
+      txt <- paste0(txt, "<strong>Stop Type:</strong> Standard Dev.<br/>")
     if(stopType == "H")
-      txt <- paste(txt, "<strong>Stop Type:</strong> Entropy<br/>")
-    txt <- paste(txt, "<strong>Stop Value:</strong>", stopValue, "dB<br/>")
+      txt <- paste0(txt, "<strong>Stop Type:</strong> Entropy<br/>")
+    txt <- paste0(txt, "<strong>Stop Value: </strong>", stopValue, "dB<br/>")
   }
   txt <- paste0(txt, "<br/>")
   # False positives and negatives
-  txt <- paste(txt, "<strong>False Positives:</strong>", fp, "of", fpt)
+  txt <- paste0(txt, "<strong>False Positives:</strong> ", fp, " of ", fpt)
   txt <- paste0(txt, " (", fpp, "%)<br/>")
-  txt <- paste(txt, "<strong>False Negatives:</strong>", fn, "of", fnt)
+  txt <- paste0(txt, "<strong>False Negatives:</strong> ", fn, " of ", fnt)
   txt <- paste0(txt, " (", fnp, "%)<br/><br/>")
-  txt <- paste(txt, "<strong>Mean Response Time:</strong>", rtm, "<br/>")
-  txt <- paste(txt, "<strong>SD of Response Time:</strong>", rtsd, "<br/><br/>")
+  txt <- paste0(txt, "<strong>Mean Response Time:</strong> ", rtm, "<br/>")
+  txt <- paste0(txt, "<strong>SD of Response Time:</strong> ", rtsd, "<br/><br/>")
   # Progress, test time and pause time
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
-  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
-  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<strong>Presentations:</strong> ", npres, "<br/>")
+  txt <- paste0(txt, "<strong>Test Time (mm:ss):</strong> ",  tttxt, "<br/>")
+  txt <- paste0(txt, "<strong>Pause Time (mm:ss):</strong> ", tptxt, "<br/>")
   txt <- paste0(txt, "<br/>")
   return(txt)
 }
@@ -430,44 +484,60 @@ generateReportKinetic <- function(record, res, locs) {
   if(rtm != "") rtm <- paste(rtm, "ms")
   if(rtsd != "") rtsd <- paste(rtsd, "ms")
   # patient info
-  txt <- paste("<strong>Patient ID:</strong>", id, "<br/>")
-  txt <- paste(txt, "<strong>Eye:</strong>", eye, "<br/>")
-  txt <- paste(txt, "<strong>Date:</strong>", date, "<br/>")
-  txt <- paste(txt, "<strong>Time:</strong>", time, "<br/>")
-  txt <- paste(txt, "<strong>Patient Age:</strong>", age, "<br/>")
-  txt <- paste(txt, "<strong>Patient Type:</strong>", type, "<br/><br/>")
+  txt <- paste0("<strong>Patient ID:</strong> ", id, "<br/>")
+  txt <- paste0(txt, "<strong>Eye:</strong> ", eye, "<br/>")
+  txt <- paste0(txt, "<strong>Date:</strong> ", date, "<br/>")
+  txt <- paste0(txt, "<strong>Time:</strong> ", time, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Age:</strong> ", age, "<br/>")
+  txt <- paste0(txt, "<strong>Patient Type:</strong> ", type, "<br/><br/>")
   # test info
-  txt <- paste(txt, "<strong>Device:</strong>", machine, "<br/>")
-  txt <- paste(txt, "<strong>Mode:</strong>", mode, "<br/>")
-  txt <- paste(txt, "<strong>Suprathr level:</strong>", ddb, " dB<br/>")
-  txt <- paste(txt, "<strong>General height:</strong>", gh, " dB<br/>")
-  txt <- paste(txt, "<strong>Speed:</strong>", speed, " dB / s<br/>")
+  txt <- paste0(txt, "<strong>Device:</strong> ", machine, "<br/>")
+  txt <- paste0(txt, "<strong>Mode:</strong> ", mode, "<br/>")
+  txt <- paste0(txt, "<strong>Suprathr level: </strong>", ddb, " dB<br/>")
+  txt <- paste0(txt, "<strong>General height: </strong>", gh, " dB<br/>")
+  txt <- paste0(txt, "<strong>Speed:</strong> ", speed, " dB / s<br/>")
   if(record$testMode == "normals")
-    txt <- paste(txt, "<strong>Resolution:</strong>", resolution, " dB / s<br/>")
+    txt <- paste0(txt, "<strong>Resolution:</strong> ", resolution, " dB / s<br/>")
   else
-    txt <- paste(txt, "<strong>Offset:</strong>", offset, " dB / s<br/>")
+    txt <- paste0(txt, "<strong>Offset:</strong> ", offset, " dB / s<br/>")
   txt <- paste0(txt, "<br/>")
   # Progress, test time and pause time
-  txt <- paste(txt, "<strong>Presentations:</strong>", npres, "<br/>")
-  txt <- paste(txt, "<strong>Test Time (mm:ss):</strong>",  tttxt, "<br/>")
-  txt <- paste(txt, "<strong>Pause Time (mm:ss):</strong>", tptxt, "<br/>")
+  txt <- paste0(txt, "<strong>Presentations:</strong> ", npres, "<br/>")
+  txt <- paste0(txt, "<strong>Test Time (mm:ss):</strong> ",  tttxt, "<br/>")
+  txt <- paste0(txt, "<strong>Pause Time (mm:ss):</strong> ", tptxt, "<br/>")
   txt <- paste0(txt, "<br/>")
   return(txt)
 }
 # parse text
 parsetxt <- function(txt) {
-  txt <- strsplit(strsplit(txt, split = "<br/><br/>")[[1]], "<br/>")
+  lineParse <- function(tt) {
+    tt <- gsub("<strong>", "", tt)
+    # patchy af, needs to be improved
+    tt <- paste0("line</strong>", tt)
+    return(strsplit(tt, "</strong>"))
+  }
+  parseTable <- function(tt) {
+    tt <- strsplit(gsub("<tr>", "", tt), split = "</tr>")[[1]]
+    return(lapply(tt, function(ttt) {
+      type <- ifelse(substr(ttt, 1, 4) == "<th>", "header", "row")
+      ttt <- substr(ttt, 5, (nchar(ttt) - 5))
+      ttt <- gsub("</th><th>|</td><td>", "          ", ttt)
+      return(c("table", type, ttt))
+    }))
+  }
+  txt <- strsplit(strsplit(gsub("&emsp;", "", txt), split = "<br/><br/>|<table>|</table>")[[1]], split = "<br/>")
   txt <- lapply(txt, function(tt) {
-    tt <- gsub("<strong>", "", tt, )
-    tt <- strsplit(tt, "</strong>")
+    if(length(tt) == 1 && substr(tt, 1, 8) == "<tr><th>") tt <- parseTable(tt)
+    else tt <- lineParse(tt)
+    return(tt)
   })
   nblocks <- length(txt)
   nrows <- rep(NA, nblocks)
   for(i in 1:nblocks) {
     nrows[i] <- length(txt[[i]])
-    txt[[i]] <- do.call(rbind, lapply(txt[[i]], function(tt) data.frame(title = trimws(tt[1]), txt = trimws(tt[2]))))
+    txt[[i]] <- do.call(rbind, lapply(txt[[i]], function(tt) data.frame(type =  trimws(tt[1]), title = trimws(tt[2]), value = trimws(tt[3]))))
   }
-  return(list(nblocks = nblocks, nrows = nrows, dat = txt))
+  return(list(nblocks = nblocks, nrows = nrows, txt = txt))
 }
 # mount layout for report
 mountlayout <- function() {
@@ -494,14 +564,18 @@ savePDF <- function(fname, record, locs, res) {
   dat <- parsetxt(generateReport(record, res, locs))
   nblocks <- dat$nblocks
   nrows <- dat$nrows
-  dat <- dat$dat
+  dat <- dat$txt
   top <- 1
   lineSep <- top / (sum(nrows) + (nblocks - 1))
   for(i in 1:nblocks) {
     txt <- dat[[i]]
     for(j in 1:nrows[i]) {
-      text(0, top, txt[j,1], adj = c(0, 1), font = 2)
-      text(1, top, txt[j,2], adj = c(1, 1))
+      if(txt$type[j] == "line") {
+        text(0, top, txt$title[j], adj = c(0, 1), font = 2)
+        text(1, top, txt$value[j], adj = c(1, 1))
+      } else if(txt$type[j] == "table") {
+        text(0, top, txt$value[j], adj = c(0, 1), font = ifelse(txt$title[j] == "header", 2, 1))
+      }
       top <- top - lineSep
     }
     top <- top - lineSep
@@ -510,11 +584,11 @@ savePDF <- function(fname, record, locs, res) {
   invisible(dev.off())
 }
 # build a HTML table to describe scotomata
-scotomataTableHTML <- function(nscotomata, testArea, scotomaArea) {
-  txt <- "<table><tr><th>Scotoma&emsp;</th><th>Region&emsp;</th><th>Scotoma</th></tr>"
-  for(scotoma in 1:ifelse(nscotomata > 3, 3, nscotomata))
-    txt <- paste0(txt, "<tr><td>", scotoma, "</td><td>",
-                  testArea[scotoma], "\u00B0\u00B2</td><td>",
-                  scotomaArea[scotoma], "\u00B0\u00B2</td></tr>")
+scotomataTableHTML <- function(nregions, testArea, scotomaArea) {
+  txt <- "<table><tr><th>Region&emsp;</th><th>Area&emsp;</th><th>Scotoma</th></tr>"
+  for(region in 1:ifelse(nregions > 3, 3, nregions))
+    txt <- paste0(txt, "<tr><td>", region, "</td><td>",
+                  testArea[region], "\u00B0\u00B2</td><td>",
+                  scotomaArea[region], "\u00B0\u00B2</td></tr>")
   return(paste0(txt, "</table>"))
 }

@@ -3,10 +3,10 @@
 ##############
 # disable all buttons
 disableAll <- function()
-  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "kineticbtn", "reportbtn"), disable)
+  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "enfacebtn", "depthbtn", "kineticbtn", "reportbtn"), disable)
 # enable all buttons
 enableAll <- function()
-  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "depthbtn", "kineticbtn", "reportbtn"), enable)
+  lapply(c("settingsbtn", "gammabtn", "gridgenbtn", "patientsbtn", "bsbtn", "sapbtn", "circlebtn", "mapbtn", "enfacebtn", "depthbtn", "kineticbtn", "reportbtn"), enable)
 #######################
 # Multipurpose routines
 #######################

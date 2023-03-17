@@ -4,7 +4,7 @@ disableDepthRunElements <- function()
   disableElements(c("close", "prior", "depth", "target", "tracking", "score", "size", "resolution", "extent", "algorithm", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 # get locations from prior test
 initAlgorithmDepth <- function(subj, prior, resolution, extent, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
-  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
+  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score)
   if(length(priorPaths$paths) == 0) return(NULL)
   locs <- buildSpace(subj$bscx, subj$bscy, rmin, rmax, xmin, xmax, ymin, ymax, resolution)
   if(is.null(locs)) return(NULL)

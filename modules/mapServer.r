@@ -56,7 +56,7 @@ server <- future({
     if(cmd == "opiMapInit") {
       res <- tryCatch({
         while(ShinySender$empty()) Sys.sleep(0.1)
-        locs <- receiveMapLocs(ShinySender$pop()$message)
+        locs <- receiveLocsMap(ShinySender$pop()$message)
         if(!is.null(locs)) {
           setup <- mapSetup(appParams, pars, locs)
           states <- setup$states
@@ -76,7 +76,7 @@ server <- future({
     if(cmd == "opiMapOpenNewLocs") {
       res <- tryCatch({
         while(ShinySender$empty()) Sys.sleep(0.1)
-        idx <- receiveNewLocs(ShinySender$pop()$message)
+        idx <- receiveNewLocsMap(ShinySender$pop()$message)
         if(!is.null(idx)) {
           settings$unfinished <- c(settings$unfinished, idx)
           res <- NULL
@@ -115,8 +115,8 @@ globals = list(appParams = appParams,
                ShinyReceiver = ShinyReceiver,
                parseMessage = parseMessage,
                returnInitResults = returnInitResults,
-               receiveMapLocs = receiveMapLocs,
-               receiveNewLocs = receiveNewLocs,
+               receiveLocsMap = receiveLocsMap,
+               receiveNewLocsMap = receiveNewLocsMap,
                mapSetup = mapSetup,
                mapStep = mapStep,
                returnMapResults = returnMapResults),

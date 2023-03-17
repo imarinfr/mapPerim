@@ -9,6 +9,7 @@ DPHI <- 10 # for default edge fit, the difference in phi0
 REFRAD  <- 6 # reference radius to check when there is a change of sign in the path fits
 JREGION <- c("sn", "in", "st", "it") # Superior, inferior, nasal, and temporal regions 
 TYPE <- c("ref", "oct", "nas", "seg") # type of test point for OCT confirmation perimetry
+NASALRAD <- 2 # where to start the nasal location testing
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
@@ -26,7 +27,7 @@ jcart2cart <- function(xy, bscx, bscy) {
 }
 # gets the region from the angle in the Jansonius polar space
 getRegion <- function(locs, bscx, bscy) {
-  phi <- jpolar(locs, bscx, bscy)$phi
+  phi <- round(jpolar(locs, bscx, bscy)$phi, 1)
   if(any(abs(phi) > 180)) stop("Angles must be between -180 and 180")
   regions <- rep(NA, length(phi))
   regions[phi >= 60] <- JREGION[1] # superior nasal
@@ -132,7 +133,7 @@ scotomata <- function(locs, bscx, bscy, tiles) {
   return(locs)
 }
 # gets the scotoma paths from a prior circle or map test
-priorScotomaPaths <- function(subj, locs, score, resolution) {
+priorScotomaPaths <- function(subj, locs, score) {
   r <- max(sqrt((locs$x - subj$bscx)^2 + (locs$y - subj$bscy)^2))
   locs$scotoma <- 0
   tiles <- dirichlet(ppp(locs$x, locs$y, setminus.owin(
@@ -141,7 +142,7 @@ priorScotomaPaths <- function(subj, locs, score, resolution) {
   locs <- filterScotomata(scotomata(locs, subj$bscx, subj$bscy, tiles), score)
   if(sum(locs$scotoma) == 0) return(NULL)
   paths <- lapply(unique(locs$scotoma[locs$scotoma > 0]), function(scotoma)
-    scotomaPaths(locs, subj$bscx, subj$bscy, scotoma, resolution))
+    scotomaPaths(locs, subj$bscx, subj$bscy, scotoma))
   paths[sapply(paths, is.null)] <- NULL
   return(list(r = r, paths = paths))
 }
@@ -182,7 +183,7 @@ pathMaker <- function(fit, bscx, bscy) {
     xy$x <- xy$x - bscx
     xy$y <- xy$y - bscy
     rphi <- polar(xy)
-    jr <- approx(rphi$r, jrphi$r, r)$y
+    jr <- approx(rphi$r, jrphi$r, r, rule = 2)$y
     jr <- jr[!is.na(jr)]
     jr <- jr[jr < fit$rmax]
     rphi <- jcart2cart(cart(data.frame(r = jr, phi = jfphi(jr, fit$phi0, fit$sl))), bscx, bscy)
@@ -360,7 +361,7 @@ convexHull <- function(locs, bscx, bscy) {
   return(c(tail(idxhull, -idxStart), head(idxhull, idxStart)))
 }
 # returns the minimum and maximum boundary points of the scotoma
-boundaryFits <- function(xy, bscx, bscy, resolution) {
+boundaryFits <- function(xy, bscx, bscy) {
   if(nrow(xy) < MINFITPOINTS) {
     fitmid <- defaultFit(xy, bscx, bscy, "mid", 0)
     fitmin <- defaultFit(xy, bscx, bscy, "min", 0)
@@ -387,7 +388,7 @@ scotomaPolygon <-function(minpath, maxpath, bscx, bscy) {
 # returns four functions, one for the average path of the scotoma, one
 # each for the edges, and one to generate normal vectors at each point
 # of the mid path
-scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
+scotomaPaths <- function(locs, bscx, bscy, scotoma) {
   # returns a function that computes the linear model of the normal at a point r
   normal <- function(path) {
     r <- seq(RES, RMAX, by = RES)
@@ -406,15 +407,13 @@ scotomaPaths <- function(locs, bscx, bscy, scotoma, resolution) {
     return(function(r) {
       xy <- path(r)
       r <- polar(xy)$r
-      nx <- approx(nxy$r, nxy$nx, r, yleft = NA, yright = NA)$y
-      ny <- approx(nxy$r, nxy$ny, r, yleft = NA, yright = NA)$y
-      nx[is.na(nx)] <- nxy$nx[which.min(abs(nxy$r - r[is.na(nx)]))]
-      ny[is.na(ny)] <- nxy$ny[which.min(abs(nxy$r - r[is.na(ny)]))]
+      nx <- approx(nxy$r, nxy$nx, r, rule = 2)$y
+      ny <- approx(nxy$r, nxy$ny, r, rule = 2)$y
       return(data.frame(x = xy$x, y = xy$y, nx = nx, ny = ny))
     })
   }
   # fit minimum and maximum paths
-  bdry <- boundaryFits(locs[locs$scotoma == scotoma, c("x", "y")], bscx, bscy, resolution)
+  bdry <- boundaryFits(locs[locs$scotoma == scotoma, c("x", "y")], bscx, bscy)
   fitmin <- bdry$fitmin
   fitmid <- bdry$fitmid
   fitmax <- bdry$fitmax
@@ -480,14 +479,14 @@ locsRegions <- function(locs, paths, bscx, bscy, resolution, extent, rmax) {
     region[regions[[reg]]] <- reg
   return(region)
 }
-# locations from files (e.g., OCT): the initial end points for testing segments
-octIniLocs <- function(bscx, bscy, refCenter, r, npts, region) {
-  rotation <- atan2(bscy, abs(bscx))
-  npts <- 2 * npts
-  angles <- seq(0, pi * (1 - 1 / npts), by = 2 * pi / npts) + rotation + pi / npts
-  if(region == "in" | region == "it") angles <- sort(angles - pi, decreasing = TRUE)
-  else angles <- sort(angles)
-  return(data.frame(x = refCenter$x + r * cos(angles), y = refCenter$y + r * sin(angles)))
+# enface locations: the initial end points for testing segments
+octIniLocs <- function(bscx, bscy, refcx, refOffset, npts, region) {
+  jxaxis <- unique(pathMaker(list(phi0 = 180, sl = 0, rmax = RMAX), bscx, bscy)(seq(0, RMAX, by = RES)))
+  x <- c(refcx + refOffset, refcx, refcx - refOffset)
+  y <- approx(jxaxis[2:nrow(jxaxis),], xout = x, rule = 2)$y
+  if(region == JREGION[1]) y <- y + refOffset
+  else y <- y - refOffset
+  return(data.frame(x = x, y = y))
 }
 octEndLocs <- function(bscx, bscy, fitmid, poly, npts) {
   midpath <- fitmid(seq(RES, RMAX, by = RES))
@@ -508,24 +507,26 @@ nasEndLocs <- function(fitmid, npts, region) {
   phi <- polar(data.frame(x = midpath$x, y = midpath$y))$phi
   return(midpath[sapply(angles, function(angle) return(which.min(abs(phi - angle)))),])
 }
-segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent, npriorseg) {
-  lapply(1:npts, function(i) {
+segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent, npriorseg)
+  return(lapply(1:npts, function(i) {
     by <- resolution / sqrt((pts1$x[i] - pts0$x[i])^2 + (pts1$y[i] - pts0$y[i])^2)
     to <- 1 + extent / sqrt((pts1$x[i] - pts0$x[i])^2 + (pts1$y[i] - pts0$y[i])^2)
     t <- seq((1 - by * floor(1 / by)) / 2, 1, by = by)
-    t[1] <- 0
-    t[length(t)] <- 1
-    t <- c(t, seq(1 + by, to, by = by))
+    if(length(t) == 1) t <- c(0, 1)
+    else {
+      t[1] <- 0
+      t[length(t)] <- 1
+    }
+    if(extent >= resolution) t <- c(t, seq(1 + by, to, by = by))
     locs <- data.frame(x = (1 - t) * pts0$x[i] + t * pts1$x[i],
                        y = (1 - t) * pts0$y[i] + t * pts1$y[i],
                        region = region, type = TYPE[4], segment = npriorseg + rep(i, length(t)))
-    locs$type[t == 0] <- TYPE[1]
+    if(type == TYPE[2]) locs$type[t == 0] <- TYPE[1]
     locs$type[t == 1] <- type
     return(locs)
-  })
-}
+  }))
 # select test locations from segments
-fileTestLocs <- function(bscx, bscy, priorLocs, paths, refCenter, refRadius, refPoints, resolution, extent) {
+enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, refOffset, refPoints, resolution, extent) {
   # for each scotoma
   locs <- do.call(rbind, lapply(1:length(paths), function(scotoma) {
     # gather locations on segments connecting the OCT scotoma to the papillomacular bundle
@@ -535,19 +536,20 @@ fileTestLocs <- function(bscx, bscy, priorLocs, paths, refCenter, refRadius, ref
     # get the mean path
     fitmid <- pathMaker(averagePath(paths[[scotoma]]$fits$min, paths[[scotoma]]$fits$max, bscx, bscy,
                                      priorLocs[priorLocs$scotoma == scotoma,]), bscx, bscy)
-    idxhull <- convexHull(locsScotoma, bscx, bscy)
     poly <- intersect.owin(paths[[scotoma]]$poly,
                            owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)),
                                 yrange = c(min(locsScotoma$y), max(locsScotoma$y))))
     poly <- union.owin(poly, owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)), yrange = c(-1000, 1000)))
-    pts0 <- octIniLocs(bscx, bscy, refCenter, refRadius, refPoints, region)
+    pts0 <- octIniLocs(bscx, bscy, refcx, refOffset, refPoints, region)
     pts1 <- octEndLocs(bscx, bscy, fitmid, poly, refPoints)
     locs <- do.call(rbind, segmentLocs(scotoma, TYPE[2], refPoints, pts0, pts1, resolution, extent, 0))
     # next, gather locations to test nasal step damage
-    pts0 <- nasIniLocs(refPoints, refPoints, region)
+    pts0 <- nasIniLocs(NASALRAD, refPoints, region)
     pts1 <- nasEndLocs(fitmid, refPoints, region)
     locs <- rbind(locs, do.call(rbind, segmentLocs(scotoma, TYPE[3], refPoints, pts0, pts1,
                                                    resolution, extent, refPoints)))
+    locs$x <- round(locs$x, 1)
+    locs$y <- round(locs$y, 1)
     return(locs)
   }))
   return(locs)

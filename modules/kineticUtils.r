@@ -4,7 +4,7 @@ disableKineticRunElements <- function()
   disableElements(c("close", "kinetic", "target", "ddb", "mode", "score", "size", "speed", "resolution", "offset", "tracking", "prior", "par3", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax"))
 # get locations from prior test
 initAlgorithmKinetic <- function(subj, prior, ddb, mode, speed, resolution, offset, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
-  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
+  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score)
   kinetic <- lapply(priorPaths$paths, function(path)
     testPaths(path, mode, subj$eye, subj$bscx, subj$bscy, subj$age, subj$gh - subj$dbOffset,
               speed, resolution, offset, size, rmin, rmax, xmin, xmax, ymin, ymax))

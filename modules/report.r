@@ -1,5 +1,5 @@
 reportUI <- function(id) {
-  testTypes <- list("Static" = "sap", "Circle" = "circle", "Map" = "map", "Depth" = "depth", "Kinetic" = "kinetic")
+  testTypes <- list("Static" = "sap", "Circle" = "circle", "Map" = "map", "Enface" = "enface", "Depth" = "depth", "Kinetic" = "kinetic")
   ns <- NS(id)
   tagList(
     fluidRow(
@@ -51,7 +51,7 @@ report <- function(input, output, session) {
         showModal(modalDialog(title = "Report generation", "Doing the thing", footer = NULL))
       }
       if(input$type == "map") {
-        locs(processScotomata(results$record, results$locs))
+        locs(filterScotomata(results$locs, results$record$score))
         results$record$nscotomata <- length(unique(locs()$scotoma[locs()$scotoma > 0]))
       } else locs(results$locs)
       record(results$record)

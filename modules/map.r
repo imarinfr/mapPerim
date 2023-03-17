@@ -329,7 +329,7 @@ map <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       statement <- paste("opiMapOpenNewLocs")
       ShinySender$push(title = "opiStatement", message = statement)
-      sendNewLocs(which(alg()$locs$stage == 1))
+      sendNewLocsMap(which(alg()$locs$stage == 1))
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       msgtxt <- ShinyReceiver$pop()
       if(msgtxt$title == "OK") {
@@ -391,7 +391,7 @@ map <- function(input, output, session) {
   # get results from the trial and return if done
   getTrialResults <- function() {
     resTrial(readResults())
-    if(!is.null(resTrial()) && allDone(alg()$locs)) {
+    if(!is.null(resTrial()) && allDoneMap(alg()$locs)) {
       txt <- paste("Stage", alg()$stage, "finished. Saving interim results")
       showModal(modalDialog(title = "Adpative algorithm update", txt, footer = NULL))
       saveResults("Interimn results. Test crashed or was finished by operator", savepdf = FALSE)
@@ -485,7 +485,7 @@ map <- function(input, output, session) {
     aa$r <- aa$r + input$proj
     # fit scotoma paths from current results
     aa$paths <- lapply(unique(locs$scotoma[locs$scotoma > 0]), function(scotoma)
-      scotomaPaths(locs, aa$subj$bscx, aa$subj$bscy, scotoma, input$resolution))
+      scotomaPaths(locs, aa$subj$bscx, aa$subj$bscy, scotoma))
     # project the paths
     locs$region <- locsRegions(locs, aa$paths, aa$subj$bscx, aa$subj$bscy, aa$resolution, aa$extent, aa$r)
     # select locations inside the projected scotoma
@@ -495,7 +495,7 @@ map <- function(input, output, session) {
     # if new test locations, then send them to server
     statement <- paste("opiMapOpenNewLocs")
     ShinySender$push(title = "opiStatement", message = statement)
-    sendNewLocs(idx)
+    sendNewLocsMap(idx)
     while(ShinyReceiver$empty()) Sys.sleep(0.1)
     msgtxt <- ShinyReceiver$pop()
     if(msgtxt$title == "OK") {
@@ -521,7 +521,9 @@ map <- function(input, output, session) {
     fnamelocs <- paste0("results/logs/", fid, "_locs", format(systime, "_%Y%m%d_%H%M%S"), ".csv")
     fnamePdf <- paste0("results/pdfs/", fid, format(systime, "_%Y%m%d_%H%M%S"), ".pdf")
     fname <- paste0("results/", fid, ".csv")
-    datsave <- dat <- prepareToSaveMap(alg(), appParams, runParams(), input$tracking, tdate, ttime, comments)
+    locs <- scotomata(alg()$locs[alg()$locs$stage > 0,], alg()$subj$bscx, alg()$subj$bscy, alg()$tiles)
+    locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
+    datsave <- dat <- prepareToSaveMap(alg(), locs, appParams, runParams(), input$tracking, tdate, ttime, comments)
     # if file exist, append result
     if(file.exists(fname)) {
       datsave <- read.csv(file = fname, colClasses = "character")
@@ -532,9 +534,7 @@ map <- function(input, output, session) {
     }
     # save test results for the patient and generate pdf
     write.csv(alg()$res, file = fnamelog, row.names = FALSE)
-    locs <- scotomata(alg()$locs, alg()$subj$bscx, alg()$subj$bscy, alg()$tiles)
-    locs$scotoma[locs$scotoma > 0] <- locs$region[locs$scotoma > 0]
-    write.csv(locs[locs$region > 0, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
+    write.csv(locs[, c("x", "y", "r", "scotoma", "region", "stage", "size", "th", "level")], file = fnamelocs, row.names = FALSE)
     write.csv(datsave, file = fname, row.names = FALSE)
     if(savepdf) savePDF(fnamePdf, dat, locs[locs$region > 0,], alg()$res)
   }

@@ -2,7 +2,7 @@
 # Scotoma mapping perimetry routines
 ####################################
 # get test locations
-receiveMapLocs <- function(msg) {
+receiveLocsMap <- function(msg) {
   if(length(msg) < 1) return(NULL)
   msg <- as.numeric(strsplit(msg, split = " ")[[1]])
   nlocs <- msg[1]
@@ -13,7 +13,7 @@ receiveMapLocs <- function(msg) {
                     th = msg[(3 * nlocs + 1):(4 * nlocs)]))
 }
 # get test locations
-receiveNewLocs <- function(msg) {
+receiveNewLocsMap <- function(msg) {
   if(length(msg) < 1) return(NULL)
   msg <- as.numeric(strsplit(msg, split = " ")[[1]])
   return(msg)

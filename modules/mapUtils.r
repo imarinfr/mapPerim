@@ -8,7 +8,7 @@ initAlgorithmMap <- function(subj, prior, nreps, resolution, extent, score, size
               nreps = nreps, resolution = resolution, extent = extent, score = score, stage = 1,
               paths = list(mid = NULL, min = NULL, max = NULL),
               locs = NA, tiles = NA, res = data.frame(), r = NA)
-  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score, resolution)
+  priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score)
   alg$r <- priorPaths$r
   alg$paths <- priorPaths$paths
   if(length(alg$paths) == 0) return(NULL)
@@ -34,7 +34,7 @@ initAlgorithmMap <- function(subj, prior, nreps, resolution, extent, score, size
   return(alg)
 }
 # check if all locations are done
-allDone <- function(locs)
+allDoneMap <- function(locs)
   return(all(locs$done[locs$region > 0]))
 # computes the size of the a scotoma and returns it along with minimum and maximum width
 testArea <- function(alg)
@@ -50,7 +50,7 @@ sendLocsMap <- function(locs) {
   ShinySender$push(title = "locs", message = msg)
 }
 # send locations to open 
-sendNewLocs <- function(idx) {
+sendNewLocsMap <- function(idx) {
   msg <- paste(idx, collapse = " ")
   ShinySender$push(title = "indices", message = msg)
 }
@@ -180,7 +180,7 @@ renderResultsMap <- function(trialRes, alg) {
   return(HTML(txt))
 }
 # prepare results to save
-prepareToSaveMap <- function(alg, appParams, runParams, tracking, tdate, ttime, comments) {
+prepareToSaveMap <- function(alg, locs, appParams, runParams, tracking, tdate, ttime, comments) {
   dat <- data.frame(id = alg$subj$id, eye = alg$subj$eye, date = tdate, time = ttime, testType = "map",
                     machine = appParams$machine, priorType = alg$subj$testType,
                     priorDate = alg$subj$date, priorTime = alg$subj$time,
@@ -203,9 +203,9 @@ prepareToSaveMap <- function(alg, appParams, runParams, tracking, tdate, ttime, 
   dat$respTimeMean <- round(mean(rt))
   dat$respTimeSd <- round(sd(rt))
   # number of stages, regions, scotomata, and presentations
-  dat$nstages <- max(alg$locs$stage)
-  dat$nregions <- length(unique(alg$locs$region))
-  dat$nscotomata <- length(unique(alg$locs$scotoma))
+  dat$nstages <- alg$stage
+  dat$nregions <- length(unique(locs$region))
+  dat$nscotomata <- length(unique(locs$scotoma))
   dat$npres <- nrow(alg$res)
   return(dat)
 }
