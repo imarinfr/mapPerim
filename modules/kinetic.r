@@ -414,15 +414,17 @@ kinetic <- function(input, output, session) {
        is.na(input$offset) || is.na(input$rmin) || is.na(input$rmax) ||
        is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax))
       return(FALSE)
-    if(input$score < 0) updateNumericInput(session = session, "score", value = 0)
-    if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
-    if(input$speed != 0) updateNumericInput(session = session, "speed", value = 0)
-    if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
-    if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
-    if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
-    if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
-    if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
-    if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+    isolate({
+      if(input$score < 0) updateNumericInput(session = session, "score", value = 0)
+      if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
+      if(input$speed != 0) updateNumericInput(session = session, "speed", value = 0)
+      if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
+      if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
+      if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
+      if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
+      if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
+      if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+    })
     return(TRUE)
   }
   

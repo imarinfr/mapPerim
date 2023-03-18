@@ -153,8 +153,10 @@ circle <- function(input, output, session) {
   }) %>% bindEvent(input$circles, ignoreInit = TRUE)
   observe({
     req(!is.na(input$nreps))
-    if(input$nreps < 1) updateNumericInput(session = session, "nreps", value = 1)
-    if(input$nreps > 5) updateNumericInput(session = session, "nreps", value = 5)
+    isolate({
+      if(input$nreps < 1) updateNumericInput(session = session, "nreps", value = 1)
+      if(input$nreps > 5) updateNumericInput(session = session, "nreps", value = 5)
+    })
   }) %>% bindEvent(input$nreps, ignoreInit = TRUE)
   # initialize OPI
   observe({

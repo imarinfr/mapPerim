@@ -25,7 +25,7 @@ enfaceUI <- function(id) {
               column(4, numericInput(ns("resolution"), "Res (\u00B0)", value = 2, min = 0.2))
             ),
             fluidRow(
-              column(12, sliderInput(ns("refRelPos"), "Position", min = 0, max = 1, value = 0.75, step = 0.01, ticks = FALSE))
+              column(12, sliderInput(ns("refRelPos"), "Position", min = 0, max = 1, value = 0.5, step = 0.1, ticks = FALSE))
             )
           )
         )
@@ -83,7 +83,7 @@ enfaceUI <- function(id) {
 enface <- function(input, output, session) {
   ns <- session$ns
   path <- NULL
-  defaultPath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG/"
+  defaultPath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG"
   shinyDirChoose(input, "dir", roots = c(home = "~"),
                  filetypes = c("", "txt", "csv"), session = session, allowDirCreate = FALSE)
   dir <- reactive(input$dir)
@@ -121,9 +121,9 @@ enface <- function(input, output, session) {
   observe({
     if(!"path" %in% names(dir())) return()
     path <- file.path(normalizePath("~"), paste(unlist(dir()$path[-1]), collapse = .Platform$file.sep))
-    path <- defaultPath #### DELETE EVENTUALLY
+    #path <- defaultPath #### DELETE EVENTUALLY
     table <- data.frame(fnames = list.files(path, pattern = "\\.txt$"))
-    fnames <<- paste0(path, table$fnames)
+    fnames <<- paste(path, table$fnames, sep = "/")
     names(table) <- c("File Name")
     table <- datatable(table, selection = "single", rownames = FALSE,
                        options = list(pageLength = 5, lengthChange = FALSE))
@@ -151,15 +151,15 @@ enface <- function(input, output, session) {
   observe({
     req(checkInput())
     if(tsel()) fillPars()
+  }) %>% bindEvent(input$refPoints, ignoreInit = TRUE)
+  observe({
+    req(checkInput())
+    if(tsel()) fillPars()
   }) %>% bindEvent(input$refRelPos, ignoreInit = TRUE)
   observe({
     req(checkInput())
     if(tsel()) fillPars()
   }) %>% bindEvent(input$refOffset, ignoreInit = TRUE)
-  observe({
-    req(checkInput())
-    if(tsel()) fillPars()
-  }) %>% bindEvent(input$refPoints, ignoreInit = TRUE)
   observe({
     req(checkInput())
     if(tsel()) fillPars()
@@ -454,20 +454,22 @@ enface <- function(input, output, session) {
        is.na(input$extent) || is.na(input$size) || is.na(input$rmin) || is.na(input$rmax) ||
        is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax))
       return(FALSE)
-    if(input$nreps < 1) updateNumericInput(session = session, "nreps", value = 1)
-    if(input$nreps > 5) updateNumericInput(session = session, "nreps", value = 5)
-    if(input$refOffset < 0) updateNumericInput(session = session, "refOffset", value = 0)
-    if(input$refOffset > 3) updateNumericInput(session = session, "refOffset", value = 3)
-    if(input$refPoints < 1) updateNumericInput(session = session, "refPoints", value = 1)
-    if(input$refPoints > 5) updateNumericInput(session = session, "refPoints", value = 5)
-    if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
-    if(input$extent < 0) updateNumericInput(session = session, "extent", value = 0)
-    if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
-    if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
-    if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
-    if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
-    if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
-    if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+    isolate({
+      if(input$nreps < 1) updateNumericInput(session = session, "nreps", value = 1)
+      if(input$nreps > 5) updateNumericInput(session = session, "nreps", value = 5)
+      if(input$refOffset < 0) updateNumericInput(session = session, "refOffset", value = 0)
+      if(input$refOffset > 3) updateNumericInput(session = session, "refOffset", value = 3)
+      if(input$refPoints < 1) updateNumericInput(session = session, "refPoints", value = 1)
+      if(input$refPoints > 5) updateNumericInput(session = session, "refPoints", value = 5)
+      if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
+      if(input$extent < 0) updateNumericInput(session = session, "extent", value = 0)
+      if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
+      if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
+      if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
+      if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
+      if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
+      if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+    })
     return(TRUE)
   }
   fillPars <- function() {

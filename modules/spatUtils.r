@@ -9,7 +9,9 @@ DPHI <- 10 # for default edge fit, the difference in phi0
 REFRAD  <- 6 # reference radius to check when there is a change of sign in the path fits
 JREGION <- c("sn", "in", "st", "it") # Superior, inferior, nasal, and temporal regions 
 TYPE <- c("ref", "oct", "nas", "seg") # type of test point for OCT confirmation perimetry
-NASALRAD <- 2 # where to start the nasal location testing
+ENFLEN <- 4 # segment length for reference enface test locations
+NASALPTS <- 2 # where to start the nasal test location
+NASALRAD <- 5 # where to start the nasal test location
 # convert from polar coordinates centered at the blind spot to Cartesian coordinates
 cart <- function(rphi)
   return(data.frame(x = rphi$r * cos(pi / 180 * rphi$phi), y = rphi$r * sin(pi / 180 * rphi$phi)))
@@ -480,34 +482,36 @@ locsRegions <- function(locs, paths, bscx, bscy, resolution, extent, rmax) {
   return(region)
 }
 # enface locations: the initial end points for testing segments
-octIniLocs <- function(bscx, bscy, refcx, refOffset, npts, region) {
+enfIniLocs <- function(bscx, bscy, refcx, refOffset, npts, region) {
   jxaxis <- unique(pathMaker(list(phi0 = 180, sl = 0, rmax = RMAX), bscx, bscy)(seq(0, RMAX, by = RES)))
-  x <- c(refcx + refOffset, refcx, refcx - refOffset)
+  if(npts == 1) x <- refcx
+  else x <- seq(refcx - ENFLEN / 2, refcx + ENFLEN / 2, length.out = npts)
   y <- approx(jxaxis[2:nrow(jxaxis),], xout = x, rule = 2)$y
   if(region == JREGION[1]) y <- y + refOffset
   else y <- y - refOffset
   return(data.frame(x = x, y = y))
 }
-octEndLocs <- function(bscx, bscy, fitmid, poly, npts) {
-  midpath <- fitmid(seq(RES, RMAX, by = RES))
+enfEndLocs <- function(bscx, bscy, refcx, fitmid, poly, npts) {
+  midpath <- fitmid(seq(RMIN, RMAX, by = RES))
   midpath <- midpath[inside.owin(midpath$x, midpath$y, poly),]
-  r <- polar(data.frame(x = midpath$x - bscx, y = midpath$y - bscy))$r
-  return(fitmid(seq(min(r), max(r), length.out = npts + 2)[2:(npts + 1)]))
+  x <- data.frame(x = midpath$x - refcx, y = midpath$y)$x
+  idx <- sapply(seq(min(x), max(x), length.out = npts + 2)[2:(npts + 1)], function(xx) return(which.min(abs(x - xx))))
+  return(midpath[idx,])
 }
 # locations to test nasal step
-nasIniLocs <- function(r, npts, region) {
-  angles <- pi / 180 * seq(145, 175, length.out = npts)
+nasIniLocs <- function(region) {
+  angles <- pi / 180 * seq(175, 165, length.out = NASALPTS)
   if(region == "in" | region == "it") angles <- -angles
-  return(data.frame(x = r * cos(angles), y = r * sin(angles)))
+  return(data.frame(x = NASALRAD * cos(angles), y = NASALRAD * sin(angles)))
 }
-nasEndLocs <- function(fitmid, npts, region) {
-  angles <- seq(145, 175, length.out = npts)
+nasEndLocs <- function(fitmid, region) {
+  angles <- seq(175, 165, length.out = NASALPTS)
   if(region == "in" | region == "it") angles <- -angles
   midpath <- fitmid(seq(RES, RMAX, by = RES))
   phi <- polar(data.frame(x = midpath$x, y = midpath$y))$phi
   return(midpath[sapply(angles, function(angle) return(which.min(abs(phi - angle)))),])
 }
-segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent, npriorseg)
+segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent)
   return(lapply(1:npts, function(i) {
     by <- resolution / sqrt((pts1$x[i] - pts0$x[i])^2 + (pts1$y[i] - pts0$y[i])^2)
     to <- 1 + extent / sqrt((pts1$x[i] - pts0$x[i])^2 + (pts1$y[i] - pts0$y[i])^2)
@@ -520,7 +524,7 @@ segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent, npri
     if(extent >= resolution) t <- c(t, seq(1 + by, to, by = by))
     locs <- data.frame(x = (1 - t) * pts0$x[i] + t * pts1$x[i],
                        y = (1 - t) * pts0$y[i] + t * pts1$y[i],
-                       region = region, type = TYPE[4], segment = npriorseg + rep(i, length(t)))
+                       region = region, type = TYPE[4], segment = rep(i, length(t)))
     if(type == TYPE[2]) locs$type[t == 0] <- TYPE[1]
     locs$type[t == 1] <- type
     return(locs)
@@ -540,14 +544,13 @@ enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, refOffset, refPo
                            owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)),
                                 yrange = c(min(locsScotoma$y), max(locsScotoma$y))))
     poly <- union.owin(poly, owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)), yrange = c(-1000, 1000)))
-    pts0 <- octIniLocs(bscx, bscy, refcx, refOffset, refPoints, region)
-    pts1 <- octEndLocs(bscx, bscy, fitmid, poly, refPoints)
-    locs <- do.call(rbind, segmentLocs(scotoma, TYPE[2], refPoints, pts0, pts1, resolution, extent, 0))
+    pts0 <- enfIniLocs(bscx, bscy, refcx, refOffset, refPoints, region)
+    pts1 <- enfEndLocs(bscx, bscy, refcx, fitmid, poly, refPoints)
+    locs <- do.call(rbind, segmentLocs(scotoma, TYPE[2], refPoints, pts0, pts1, resolution, extent))
     # next, gather locations to test nasal step damage
-    pts0 <- nasIniLocs(NASALRAD, refPoints, region)
-    pts1 <- nasEndLocs(fitmid, refPoints, region)
-    locs <- rbind(locs, do.call(rbind, segmentLocs(scotoma, TYPE[3], refPoints, pts0, pts1,
-                                                   resolution, extent, refPoints)))
+    pts0 <- nasIniLocs(region)
+    pts1 <- nasEndLocs(fitmid, region)
+    locs <- rbind(locs, do.call(rbind, segmentLocs(scotoma, TYPE[3], NASALPTS, pts0, pts1, resolution, extent)))
     locs$x <- round(locs$x, 1)
     locs$y <- round(locs$y, 1)
     return(locs)

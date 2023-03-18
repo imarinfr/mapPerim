@@ -6,7 +6,7 @@ source("modules/utils.r")
 source("modules/spatUtils.r")
 source("modules/enfaceUtils.r")
 nreps <- 2
-refRelPos <- 1
+refRelPos <- 0.5
 refOffset <- 2
 refPoints <- 3
 ddb <- 5

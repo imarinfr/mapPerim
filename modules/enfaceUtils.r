@@ -7,13 +7,15 @@ disableEnfaceRunElements <- function()
 initAlgorithmEnface <- function(runParams, age, fname, nreps, refRelPos, refOffset, refPoints, ddb, resolution, extent, size, rmin, rmax, xmin, xmax, ymin, ymax) {
   alg <- list(fname = fname, rmin = rmin, rmax = rmax, xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
               nreps = nreps, refcx = NA, refOffset = refOffset, refPoints = refPoints, initialDdb = ddb, resolution = resolution,
-              extent = extent, fname = fname, enfaceEye = NA, enfaceLocs = NA, enfacePoly = NA, stage = "oct",
+              extent = extent, fname = fname, enfaceEye = NA, enfaceLocs = NA, enfacePoly = NA, stage = TYPE[2],
               paths = list(mid = NULL, min = NULL, max = NULL), ddb = ddb, locs = NA, res = data.frame())
   eye <- runParams$eye
   bscx <- runParams$bs$x
   bscy <- runParams$bs$y
-  r <- refRelPos * (jpolar(data.frame(x = 0, y = 0), bscx, bscy)$r - 2 * refOffset) + (1 - refRelPos) * (rmin + 2 * refOffset)
+  r <- refRelPos * jpolar(data.frame(x = 0, y = 0), bscx, bscy)$r + (1 - refRelPos) * rmin
   alg$refcx <- jcart2cart(cart(data.frame(r = r, phi = 180)), bscx, bscy)$x
+  if(alg$refcx < ENFLEN / 2) alg$refcx <- ENFLEN / 2
+  if(alg$refcx > bscx - rmin - ENFLEN / 2) alg$refcx <- bscx - rmin - ENFLEN / 2
   dat <- loadEnfaceLocs(fname)
   alg$enfaceEye <- ifelse(dat$eye == "OD", "R", "L")
   alg$enfaceLocs <- dat$locs
@@ -31,7 +33,7 @@ initAlgorithmEnface <- function(runParams, age, fname, nreps, refRelPos, refOffs
   alg$locs <- alg$locs[(alg$locs$x - bscx)^2 + (alg$locs$y - bscy)^2 > rmin^2,]
   alg$locs <- alg$locs[alg$locs$x >= xmin & alg$locs$x <= xmax & alg$locs$y >= ymin & alg$locs$y <= ymax,]
   alg$locs$stage <- alg$stage
-  alg$locs$stage[alg$locs$segment %in% unique(alg$locs$segment[alg$locs$type == TYPE[3]])] <- "nas"
+  alg$locs$stage[alg$locs$segment %in% unique(alg$locs$segment[alg$locs$type == TYPE[3]])] <- TYPE[3]
   if(is.null(alg$locs)) return(NULL)
   if(sum(alg$locs$region) == 0) return(NULL)
   alg$locs$size <- size
