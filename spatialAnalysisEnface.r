@@ -24,7 +24,7 @@ scotomaCol <- "#FF000030"
 
 fpath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG/"
 fnames <- c("1023_1_OS Defect Locs.txt", "1024_2_OS Defect Locs.txt", "1034_1_OS Defect Locs.txt", "1042_1_OD Defect Locs.txt", "1055_1_OD Defect Locs.txt", "1056_1_OD Defect Locs.txt", "1056_1_OS Defect Locs.txt", "1062_1_OD Defect Locs.txt")
-fname <- fnames[8]
+fname <- fnames[4]
 
 runParams <- list(eye = NA, bs = list(x = 15, y = -2))
 age <- 45

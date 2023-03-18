@@ -19,12 +19,12 @@ kineticUI <- function(id) {
               column(12, selectInput(ns("mode"), "Mode", choices = mode, selected = 0))
             ),
             fluidRow(
-              column(6, numericInput(ns("score"), "Score", value = 2)),
+              column(6, numericInput(ns("score"), "Score", value = 2, min = 0)),
               column(6, numericInput(ns("size"), "Size", value = appParams$size))
             ),
             fluidRow(
-              column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 0)),
-              column(6, hidden(numericInput(ns("resolution"), "Res (\u00B0)", value = 2))),
+              column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 0, min = 0, max = 5)),
+              column(6, hidden(numericInput(ns("resolution"), "Res (\u00B0)", value = 2, min = 0.2))),
               column(6, hidden(numericInput(ns("offset"), "Offset (\u00B0)", value = 0)))
             )
           )
@@ -42,12 +42,12 @@ kineticUI <- function(id) {
       )
     ),
     fluidRow(
-      column(2, numericInput(ns("rmin"), "R min", value = 6)),
-      column(2, numericInput(ns("rmax"), "R max", value = 30)),
-      column(2, numericInput(ns("xmin"), "X min", value = -30)),
-      column(2, numericInput(ns("xmax"), "X max", value = 30)),
-      column(2, numericInput(ns("ymin"), "Y min", value = -30)),
-      column(2, numericInput(ns("ymax"), "Y max", value = 30))
+      column(2, numericInput(ns("rmin"), "R min", value = 6, min = 4)),
+      column(2, numericInput(ns("rmax"), "R max", value = 30, min = 8)),
+      column(2, numericInput(ns("xmin"), "X min", value = -30, max = 0)),
+      column(2, numericInput(ns("xmax"), "X max", value = 30, min = 0)),
+      column(2, numericInput(ns("ymin"), "Y min", value = -30, max = 0)),
+      column(2, numericInput(ns("ymax"), "Y max", value = 30, min = 0))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
@@ -408,11 +408,24 @@ kinetic <- function(input, output, session) {
   ##########
   # Routines
   ##########
-  checkInput <- function()
-    return(!(is.na(input$ddb) || is.na(input$mode) || is.na(input$score) ||
-               is.na(input$size) || is.na(input$speed) || is.na(input$resolution) ||
-               is.na(input$offset) || is.na(input$rmin) || is.na(input$rmax) ||
-               is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax)))
+  checkInput <- function() {
+    if(is.na(input$ddb) || is.na(input$mode) || is.na(input$score) ||
+       is.na(input$size) || is.na(input$speed) || is.na(input$resolution) ||
+       is.na(input$offset) || is.na(input$rmin) || is.na(input$rmax) ||
+       is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax))
+      return(FALSE)
+    if(input$score < 0) updateNumericInput(session = session, "score", value = 0)
+    if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
+    if(input$speed != 0) updateNumericInput(session = session, "speed", value = 0)
+    if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
+    if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
+    if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
+    if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
+    if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
+    if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+    return(TRUE)
+  }
+  
   fillPars <- function() {
     showModal(modalDialog(title = "Kinetic perimetry initialization", "Calculating paths", footer = NULL))
     alg(initAlgorithmKinetic(priorsTable[row,], input$prior, input$ddb, input$mode, input$speed,

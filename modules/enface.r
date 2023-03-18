@@ -15,14 +15,14 @@ enfaceUI <- function(id) {
               column(5, numericInput(ns("size"), "Size", value = appParams$size))
             ),
             fluidRow(
-              column(4, numericInput(ns("nreps"), "Reps", value = 2)),
-              column(4, numericInput(ns("refPoints"), "Points", value = 3)),
-              column(4, numericInput(ns("refOffset"), "Offset", value = 1))
+              column(4, numericInput(ns("nreps"), "Reps", value = 2, min = 1, max = 5)),
+              column(4, numericInput(ns("refPoints"), "Points", value = 3, min = 1, max = 5)),
+              column(4, numericInput(ns("refOffset"), "Offset", value = 1, min = 1, max = 3))
             ),
             fluidRow(
               column(4, numericInput(ns("ddb"), "\u0394dB", value = appParams$ddb)),
-              column(4, numericInput(ns("resolution"), "Res (\u00B0)", value = 2)),
-              column(4, numericInput(ns("extent"), "Extent", value = 10))
+              column(4, numericInput(ns("extent"), "Extent", value = 10, min = 0)),
+              column(4, numericInput(ns("resolution"), "Res (\u00B0)", value = 2, min = 0.2))
             ),
             fluidRow(
               column(12, sliderInput(ns("refRelPos"), "Position", min = 0, max = 1, value = 0.75, step = 0.01, ticks = FALSE))
@@ -48,12 +48,12 @@ enfaceUI <- function(id) {
       )
     ),
     fluidRow(
-      column(2, numericInput(ns("rmin"), "R min", value = 6)),
-      column(2, numericInput(ns("rmax"), "R max", value = 30)),
-      column(2, numericInput(ns("xmin"), "X min", value = -30)),
-      column(2, numericInput(ns("xmax"), "X max", value = 30)),
-      column(2, numericInput(ns("ymin"), "Y min", value = -30)),
-      column(2, numericInput(ns("ymax"), "Y max", value = 30))
+      column(2, numericInput(ns("rmin"), "R min", value = 6, min = 4)),
+      column(2, numericInput(ns("rmax"), "R max", value = 30, min = 8)),
+      column(2, numericInput(ns("xmin"), "X min", value = -30, max = 0)),
+      column(2, numericInput(ns("xmax"), "X max", value = 30, min = 0)),
+      column(2, numericInput(ns("ymin"), "Y min", value = -30, max = 0)),
+      column(2, numericInput(ns("ymax"), "Y max", value = 30, min = 0))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
@@ -83,7 +83,7 @@ enfaceUI <- function(id) {
 enface <- function(input, output, session) {
   ns <- session$ns
   path <- NULL
-  #defaultPath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG/"
+  defaultPath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG/"
   shinyDirChoose(input, "dir", roots = c(home = "~"),
                  filetypes = c("", "txt", "csv"), session = session, allowDirCreate = FALSE)
   dir <- reactive(input$dir)
@@ -121,7 +121,7 @@ enface <- function(input, output, session) {
   observe({
     if(!"path" %in% names(dir())) return()
     path <- file.path(normalizePath("~"), paste(unlist(dir()$path[-1]), collapse = .Platform$file.sep))
-    #path <- defaultPath #### DELETE EVENTUALLY
+    path <- defaultPath #### DELETE EVENTUALLY
     table <- data.frame(fnames = list.files(path, pattern = "\\.txt$"))
     fnames <<- paste0(path, table$fnames)
     names(table) <- c("File Name")
@@ -145,6 +145,7 @@ enface <- function(input, output, session) {
   # change resolution, boundary parameters, etc
   observe({
     req(checkInput())
+    if(input$nreps < 1)
     if(tsel()) fillPars()
   }) %>% bindEvent(input$nreps, ignoreInit = TRUE)
   observe({
@@ -447,11 +448,28 @@ enface <- function(input, output, session) {
   ##########
   # Routines
   ##########
-  checkInput <- function()
-    return(!(is.na(input$nreps) || is.na(input$refRelPos) || is.na(input$refOffset) ||
-             is.na(input$refPoints) || is.na(input$ddb) || is.na(input$resolution) ||
-             is.na(input$extent) || is.na(input$size) || is.na(input$rmin) || is.na(input$rmax) ||
-             is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax)))
+  checkInput <- function() {
+    if(is.na(input$nreps) || is.na(input$refRelPos) || is.na(input$refOffset) ||
+       is.na(input$refPoints) || is.na(input$ddb) || is.na(input$resolution) ||
+       is.na(input$extent) || is.na(input$size) || is.na(input$rmin) || is.na(input$rmax) ||
+       is.na(input$xmin) || is.na(input$xmax) || is.na(input$ymin) || is.na(input$ymax))
+      return(FALSE)
+    if(input$nreps < 1) updateNumericInput(session = session, "nreps", value = 1)
+    if(input$nreps > 5) updateNumericInput(session = session, "nreps", value = 5)
+    if(input$refOffset < 0) updateNumericInput(session = session, "refOffset", value = 0)
+    if(input$refOffset > 3) updateNumericInput(session = session, "refOffset", value = 3)
+    if(input$refPoints < 1) updateNumericInput(session = session, "refPoints", value = 1)
+    if(input$refPoints > 5) updateNumericInput(session = session, "refPoints", value = 5)
+    if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
+    if(input$extent < 0) updateNumericInput(session = session, "extent", value = 0)
+    if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
+    if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
+    if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
+    if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
+    if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
+    if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+    return(TRUE)
+  }
   fillPars <- function() {
     alg(initAlgorithmEnface(runParams(), patient()$age, fnames[input$fileTable_rows_selected], input$nreps, input$refRelPos,
                             input$refOffset, input$refPoints, input$ddb, input$resolution, input$extent, input$size,

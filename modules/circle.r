@@ -13,7 +13,7 @@ circleUI <- function(id) {
          column(5, selectInput(ns("circles"), "Number", choices = c(1, 2, 3), selected = 3))
         ),
         fluidRow(
-          column(5, numericInput(ns("nreps"), "Reps", value = 2)),
+          column(5, numericInput(ns("nreps"), "Reps", value = 2, min = 1, max = 5)),
           column(7, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
         ),
         fluidRow(
@@ -151,6 +151,11 @@ circle <- function(input, output, session) {
     }
     if(input$circles == 3) enableElements(c("radius2", "n2", "size2", "radius3", "n3", "size3"))
   }) %>% bindEvent(input$circles, ignoreInit = TRUE)
+  observe({
+    req(!is.na(input$nreps))
+    if(input$nreps < 1) updateNumericInput(session = session, "nreps", value = 1)
+    if(input$nreps > 5) updateNumericInput(session = session, "nreps", value = 5)
+  }) %>% bindEvent(input$nreps, ignoreInit = TRUE)
   # initialize OPI
   observe({
     # Initialize OPI server
