@@ -16,7 +16,7 @@ enfaceUI <- function(id) {
             ),
             fluidRow(
               column(4, numericInput(ns("nreps"), "Reps", value = 2, min = 1, max = 5)),
-              column(4, numericInput(ns("refPoints"), "Points", value = 3, min = 1, max = 5)),
+              column(4, numericInput(ns("refPoints"), "Points", value = 10, min = 1, max = 20)),
               column(4, numericInput(ns("refOffset"), "Offset", value = 1, min = 1, max = 3))
             ),
             fluidRow(
@@ -48,7 +48,7 @@ enfaceUI <- function(id) {
       )
     ),
     fluidRow(
-      column(2, numericInput(ns("rmin"), "R min", value = 6, min = 4)),
+      column(2, numericInput(ns("rmin"), "R min", value = 6, min = 1)),
       column(2, numericInput(ns("rmax"), "R max", value = 30, min = 8)),
       column(2, numericInput(ns("xmin"), "X min", value = -30, max = 0)),
       column(2, numericInput(ns("xmax"), "X max", value = 30, min = 0)),
@@ -84,7 +84,7 @@ enface <- function(input, output, session) {
   ns <- session$ns
   path <- NULL
   defaultPath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG"
-  shinyDirChoose(input, "dir", roots = c(home = "~"),
+  shinyDirChoose(input, "dir", roots = getVolumes()(),
                  filetypes = c("", "txt", "csv"), session = session, allowDirCreate = FALSE)
   dir <- reactive(input$dir)
   fnames <- NULL
@@ -120,7 +120,7 @@ enface <- function(input, output, session) {
   }) %>% bindEvent(is.na(patient()))
   observe({
     if(!"path" %in% names(dir())) return()
-    path <- file.path(normalizePath("~"), paste(unlist(dir()$path[-1]), collapse = .Platform$file.sep))
+    path <- file.path(paste(unlist(dir()$path), collapse = .Platform$file.sep))
     #path <- defaultPath #### DELETE EVENTUALLY
     table <- data.frame(fnames = list.files(path, pattern = "\\.txt$"))
     fnames <<- paste(path, table$fnames, sep = "/")
@@ -460,10 +460,10 @@ enface <- function(input, output, session) {
       if(input$refOffset < 0) updateNumericInput(session = session, "refOffset", value = 0)
       if(input$refOffset > 3) updateNumericInput(session = session, "refOffset", value = 3)
       if(input$refPoints < 1) updateNumericInput(session = session, "refPoints", value = 1)
-      if(input$refPoints > 5) updateNumericInput(session = session, "refPoints", value = 5)
+      if(input$refPoints > 20) updateNumericInput(session = session, "refPoints", value = 20)
       if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
       if(input$extent < 0) updateNumericInput(session = session, "extent", value = 0)
-      if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
+      if(input$rmin < 1) updateNumericInput(session = session, "rmin", value = 1)
       if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
       if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
       if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
