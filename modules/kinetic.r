@@ -25,7 +25,7 @@ kineticUI <- function(id) {
             fluidRow(
               column(6, disabled(numericInput(ns("speed"), "speed (\u00B0/s)", value = appParams$speed, min = 0.1, max = 10))),
               column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = appParams$resolution, min = 0.2)),
-              column(6, disabled(numericInput(ns("offset"), "Offset (\u00B0)", value = appParams$koffset, min = 0)))
+              column(6, hidden(disabled(numericInput(ns("offset"), "Offset (\u00B0)", value = appParams$koffset, min = 0))))
             )
           )
         )
