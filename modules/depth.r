@@ -15,12 +15,12 @@ depthUI <- function(id) {
               column(12, selectInput(ns("target"), "Fixation target", choices = targets, selected = 0))
             ),
             fluidRow(
-              column(6, numericInput(ns("score"), "Score", value = 2, min = 0)),
-              column(6, numericInput(ns("size"), "Size", value = appParams$size))
+              column(6, numericInput(ns("score"), "Score", value = appParams$score, min = 0)),
+              column(6, disabled(numericInput(ns("size"), "Size", value = appParams$size)))
             ),
             fluidRow(
-              column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = 2, min = 0.2)),
-              column(6, numericInput(ns("extent"), "Extent (\u00B0)", value = 4))
+              column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = appParams$resolution, min = 0.2)),
+              column(6, numericInput(ns("extent"), "Extent (\u00B0)", value = appParams$mextent))
             ),
             fluidRow(
               column(12, selectInput(ns("algorithm"), "Algorithm", choices = algorithms, selected = "ZEST"))
@@ -40,12 +40,12 @@ depthUI <- function(id) {
       )
     ),
     fluidRow(
-      column(2, numericInput(ns("rmin"), "R min", value = 6, min = 4)),
-      column(2, numericInput(ns("rmax"), "R max", value = 30, min = 8)),
-      column(2, numericInput(ns("xmin"), "X min", value = -30, max = 0)),
-      column(2, numericInput(ns("xmax"), "X max", value = 30, min = 0)),
-      column(2, numericInput(ns("ymin"), "Y min", value = -30, max = 0)),
-      column(2, numericInput(ns("ymax"), "Y max", value = 30, min = 0))
+      column(2, numericInput(ns("rmin"), "R min", value = appParams$rmin, min = 1)),
+      column(2, numericInput(ns("rmax"), "R max", value = appParams$rmax, min = 8)),
+      column(2, numericInput(ns("xmin"), "X min", value = appParams$xmin, max = 0)),
+      column(2, numericInput(ns("xmax"), "X max", value = appParams$xmax, min = 0)),
+      column(2, numericInput(ns("ymin"), "Y min", value = appParams$ymin, max = 0)),
+      column(2, numericInput(ns("ymax"), "Y max", value = appParams$ymax, min = 0))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(

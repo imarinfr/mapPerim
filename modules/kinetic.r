@@ -19,13 +19,13 @@ kineticUI <- function(id) {
               column(12, selectInput(ns("mode"), "Mode", choices = mode, selected = 0))
             ),
             fluidRow(
-              column(6, numericInput(ns("score"), "Score", value = 2, min = 0)),
-              column(6, numericInput(ns("size"), "Size", value = appParams$size))
+              column(6, numericInput(ns("score"), "Score", value = appParams$score, min = 0)),
+              column(6, disabled(numericInput(ns("size"), "Size", value = appParams$size)))
             ),
             fluidRow(
-              column(6, numericInput(ns("speed"), "speed (\u00B0/s)", value = 0, min = 0, max = 5)),
-              column(6, hidden(numericInput(ns("resolution"), "Res (\u00B0)", value = 2, min = 0.2))),
-              column(6, hidden(numericInput(ns("offset"), "Offset (\u00B0)", value = 0)))
+              column(6, disabled(numericInput(ns("speed"), "speed (\u00B0/s)", value = appParams$speed, min = 0.1, max = 10))),
+              column(6, numericInput(ns("resolution"), "Res (\u00B0)", value = appParams$resolution, min = 0.2)),
+              column(6, disabled(numericInput(ns("offset"), "Offset (\u00B0)", value = appParams$koffset, min = 0)))
             )
           )
         )
@@ -42,12 +42,12 @@ kineticUI <- function(id) {
       )
     ),
     fluidRow(
-      column(2, numericInput(ns("rmin"), "R min", value = 6, min = 4)),
-      column(2, numericInput(ns("rmax"), "R max", value = 30, min = 8)),
-      column(2, numericInput(ns("xmin"), "X min", value = -30, max = 0)),
-      column(2, numericInput(ns("xmax"), "X max", value = 30, min = 0)),
-      column(2, numericInput(ns("ymin"), "Y min", value = -30, max = 0)),
-      column(2, numericInput(ns("ymax"), "Y max", value = 30, min = 0))
+      column(2, numericInput(ns("rmin"), "R min", value = appParams$rmin, min = 1)),
+      column(2, numericInput(ns("rmax"), "R max", value = appParams$rmax, min = 8)),
+      column(2, numericInput(ns("xmin"), "X min", value = appParams$xmin, max = 0)),
+      column(2, numericInput(ns("xmax"), "X max", value = appParams$xmax, min = 0)),
+      column(2, numericInput(ns("ymin"), "Y min", value = appParams$ymin, max = 0)),
+      column(2, numericInput(ns("ymax"), "Y max", value = appParams$ymax, min = 0))
     ),
     fluidRow(column(12, htmlOutput(ns("msgconn")))),
     fluidRow(
@@ -135,9 +135,6 @@ kinetic <- function(input, output, session) {
       }
     } else selectRows(priorTestsProxy, row)
   }) %>% bindEvent(tsel(), ignoreInit = TRUE)
-  observe({
-    disable("speed")
-  }) %>% bindEvent(input$speed)
   # change resolution, boundary parameters, etc
   observe({
     req(checkInput())
@@ -187,7 +184,6 @@ kinetic <- function(input, output, session) {
     } else {
       hide("resolution")
       show("offset")
-      disable("offset")
     }
     req(checkInput())
     if(tsel()) fillPars()
@@ -417,7 +413,8 @@ kinetic <- function(input, output, session) {
     isolate({
       if(input$score < 0) updateNumericInput(session = session, "score", value = 0)
       if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
-      if(input$speed != 0) updateNumericInput(session = session, "speed", value = 0)
+      if(input$speed < 0.1) updateNumericInput(session = session, "speed", value = 0.1)
+      if(input$speed > 10) updateNumericInput(session = session, "speed", value = 10)
       if(input$rmin < 4) updateNumericInput(session = session, "rmin", value = 4)
       if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
       if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)

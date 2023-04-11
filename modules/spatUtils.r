@@ -482,13 +482,13 @@ locsRegions <- function(locs, paths, bscx, bscy, resolution, extent, rmax) {
   return(region)
 }
 # enface locations: the initial end points for testing segments
-enfIniLocs <- function(bscx, bscy, refcx, refOffset, npts, region) {
+enfIniLocs <- function(bscx, bscy, refcx, offset, npts, region) {
   jxaxis <- unique(pathMaker(list(phi0 = 180, sl = 0, rmax = RMAX), bscx, bscy)(seq(0, RMAX, by = RES)))
   if(npts == 1) x <- refcx
   else x <- seq(refcx - ENFLEN / 2, refcx + ENFLEN / 2, length.out = npts)
   y <- approx(jxaxis[2:nrow(jxaxis),], xout = x, rule = 2)$y
-  if(region == JREGION[1]) y <- y + refOffset
-  else y <- y - refOffset
+  if(region == JREGION[1]) y <- y + offset
+  else y <- y - offset
   return(data.frame(x = x, y = y))
 }
 enfEndLocs <- function(bscx, bscy, refcx, fitmid, poly, npts) {
@@ -530,7 +530,7 @@ segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent)
     return(locs)
   }))
 # select test locations from segments
-enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, refOffset, refPoints, resolution, extent) {
+enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, offset, npts, resolution, extent) {
   # for each scotoma
   locs <- do.call(rbind, lapply(1:length(paths), function(scotoma) {
     # gather locations on segments connecting the OCT scotoma to the papillomacular bundle
@@ -544,9 +544,9 @@ enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, refOffset, refPo
                            owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)),
                                 yrange = c(min(locsScotoma$y), max(locsScotoma$y))))
     poly <- union.owin(poly, owin(xrange = c(min(locsScotoma$x), max(locsScotoma$x)), yrange = c(-1000, 1000)))
-    pts0 <- enfIniLocs(bscx, bscy, refcx, refOffset, refPoints, region)
-    pts1 <- enfEndLocs(bscx, bscy, refcx, fitmid, poly, refPoints)
-    locs <- do.call(rbind, segmentLocs(scotoma, TYPE[2], refPoints, pts0, pts1, resolution, extent))
+    pts0 <- enfIniLocs(bscx, bscy, refcx, offset, npts, region)
+    pts1 <- enfEndLocs(bscx, bscy, refcx, fitmid, poly, npts)
+    locs <- do.call(rbind, segmentLocs(scotoma, TYPE[2], npts, pts0, pts1, resolution, extent))
     # next, gather locations to test nasal step damage
     pts0 <- nasIniLocs(region)
     pts1 <- nasEndLocs(fitmid, region)

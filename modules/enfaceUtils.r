@@ -1,18 +1,18 @@
 enableEnfaceRunElements <- function()
-  enableElements(c("close", "prior", "enface", "target", "tracking", "size", "resolution", "extent", "nreps", "refPoints", "refOffset", "refRelPos", "ddb", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax", "dir"))
+  enableElements(c("close", "prior", "enface", "target", "tracking", "size", "resolution", "extent", "nreps", "npts", "offset", "position", "ddb", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax", "dir"))
 disableEnfaceRunElements <- function()
-  disableElements(c("close", "prior", "enface", "target", "tracking", "size", "resolution", "extent", "nreps", "refPoints", "refOffset", "refRelPos", "ddb", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax", "dir"))
+  disableElements(c("close", "prior", "enface", "target", "tracking", "size", "resolution", "extent", "nreps", "npts", "offset", "position", "ddb", "rmin", "rmax", "xmin", "xmax", "ymin", "ymax", "dir"))
 
 # Initialize enface algorithm
-initAlgorithmEnface <- function(runParams, age, fname, nreps, refRelPos, refOffset, refPoints, ddb, resolution, extent, size, rmin, rmax, xmin, xmax, ymin, ymax) {
+initAlgorithmEnface <- function(runParams, age, fname, nreps, position, offset, npts, ddb, resolution, extent, size, rmin, rmax, xmin, xmax, ymin, ymax) {
   alg <- list(fname = fname, rmin = rmin, rmax = rmax, xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax,
-              nreps = nreps, refcx = NA, refOffset = refOffset, refPoints = refPoints, initialDdb = ddb, resolution = resolution,
+              nreps = nreps, refcx = NA, offset = offset, npts = npts, initialDdb = ddb, resolution = resolution,
               extent = extent, fname = fname, enfaceEye = NA, enfaceLocs = NA, enfacePoly = NA, stage = TYPE[2],
               paths = list(mid = NULL, min = NULL, max = NULL), ddb = ddb, locs = NA, res = data.frame())
   eye <- runParams$eye
   bscx <- runParams$bs$x
   bscy <- runParams$bs$y
-  r <- refRelPos * jpolar(data.frame(x = 0, y = 0), bscx, bscy)$r + (1 - refRelPos) * rmin
+  r <- position * jpolar(data.frame(x = 0, y = 0), bscx, bscy)$r + (1 - position) * rmin
   alg$refcx <- jcart2cart(cart(data.frame(r = r, phi = 180)), bscx, bscy)$x
   if(alg$refcx < ENFLEN / 2) alg$refcx <- ENFLEN / 2
   if(alg$refcx > bscx - rmin - ENFLEN / 2) alg$refcx <- bscx - rmin - ENFLEN / 2
@@ -27,7 +27,7 @@ initAlgorithmEnface <- function(runParams, age, fname, nreps, refRelPos, refOffs
   if(length(alg$paths) == 0) return(NULL)
   if(rmax <= rmin | xmax <= xmin | ymax <= ymin | resolution <= 0) return(NULL)
   alg$locs <- enfaceTestLocs(bscx, bscy, alg$enfaceLocs, alg$paths,
-                             alg$refcx, alg$refOffset, alg$refPoints,
+                             alg$refcx, alg$offset, alg$npts,
                              alg$resolution, alg$extent)
   alg$locs <- alg$locs[alg$locs$x^2 + alg$locs$y^2 <= rmax^2,]
   alg$locs <- alg$locs[(alg$locs$x - bscx)^2 + (alg$locs$y - bscy)^2 > rmin^2,]
@@ -212,7 +212,7 @@ renderResultsEnface <- function(trialRes, alg) {
 prepareToSaveEnface <- function(patient, alg, appParams, runParams, tracking, tdate, ttime, comments) {
   dat <- data.frame(id = patient$id, eye = runParams$eye, date = tdate, time = ttime, testType = "enface",
                     machine = appParams$machine, age = patient$age, type = patient$type,
-                    nregions = NA, nreps = alg$nreps, refcx = alg$refcx, refOffset =  alg$refOffset, 
+                    nregions = NA, nreps = alg$nreps, refcx = alg$refcx, offset =  alg$offset, 
                     initialDdb = alg$initialDdb, ddb = alg$ddb, resolution = alg$resolution,
                     extent = alg$extent, enfaceEye = alg$enfaceEye, rmin = alg$rmin, rmax = alg$rmax,
                     xmin = alg$xmin, xmax = alg$xmax, ymin = alg$ymin, ymax = alg$ymax,

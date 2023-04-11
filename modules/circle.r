@@ -13,7 +13,7 @@ circleUI <- function(id) {
          column(5, selectInput(ns("circles"), "Number", choices = c(1, 2, 3), selected = 3))
         ),
         fluidRow(
-          column(5, numericInput(ns("nreps"), "Reps", value = 2, min = 1, max = 5)),
+          column(5, numericInput(ns("nreps"), "Reps", value = appParams$nreps, min = 1, max = 5)),
           column(7, radioButtons(ns("tracking"), "Tracking", choices = c("On", "Off"), selected = "On", inline = TRUE))
         ),
         fluidRow(
