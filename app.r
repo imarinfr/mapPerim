@@ -22,7 +22,6 @@ onStop(function() plan(sequential))
 source("modules/settings.r", local = TRUE)
 source("modules/utils.r", local = TRUE)
 source("modules/spatUtils.r", local = TRUE)
-
 source("modules/gridgen.r", local = TRUE)
 source("modules/gridgenUtils.r", local = TRUE)
 source("modules/patients.r", local = TRUE)

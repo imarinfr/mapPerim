@@ -83,9 +83,8 @@ enfaceUI <- function(id) {
 enface <- function(input, output, session) {
   ns <- session$ns
   path <- NULL
-  defaultPath <- "/Users/imarinfr/06.optocom/01.projects/02.Swanson/05.OCT2Perimetry/00.data/original/SA2 CSV files PWG"
-  shinyDirChoose(input, "dir", roots = getVolumes()(),
-                 filetypes = c("", "txt", "csv"), session = session, allowDirCreate = FALSE)
+  shinyDirChoose(input, "dir", roots = c("Working Directory" = ".", "Home" = "~", getVolumes()()), defaultRoot = "Home",
+                 filetypes = c("", "txt"), session = session, allowDirCreate = FALSE)
   dir <- reactive(input$dir)
   fnames <- NULL
   tsel <- reactive(!is.null(input$fileTable_rows_selected))
