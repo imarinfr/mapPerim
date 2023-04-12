@@ -32,7 +32,7 @@ initAlgorithmEnface <- function(runParams, age, fname, nreps, position, offset, 
   alg$locs <- alg$locs[alg$locs$x^2 + alg$locs$y^2 <= rmax^2,]
   alg$locs <- alg$locs[(alg$locs$x - bscx)^2 + (alg$locs$y - bscy)^2 > rmin^2,]
   alg$locs <- alg$locs[alg$locs$x >= xmin & alg$locs$x <= xmax & alg$locs$y >= ymin & alg$locs$y <= ymax,]
-  alg$locs$stage <- alg$stage
+  alg$locs$stage <- TYPE[2]
   alg$locs$stage[alg$locs$segment %in% unique(alg$locs$segment[alg$locs$type == TYPE[3]])] <- TYPE[3]
   if(is.null(alg$locs)) return(NULL)
   if(sum(alg$locs$region) == 0) return(NULL)
