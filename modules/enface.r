@@ -496,7 +496,7 @@ enface <- function(input, output, session) {
     aa$res <- data.frame()
     aa$locs$level <- 1
     aa$locs$seen <- NA
-    aa$locs$done <- NA
+    aa$locs$done <- FALSE
     alg(aa)
   }
   updateLocations <- function(resReceived) {
