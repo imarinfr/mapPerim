@@ -83,9 +83,9 @@ enfaceUI <- function(id) {
 enface <- function(input, output, session) {
   ns <- session$ns
   path <- NULL
-  shinyDirChoose(input, "dir", roots = c("Working Directory" = ".", "Home" = "~", getVolumes()()), defaultRoot = "Home",
+  roots <- c("Home" = "~", getVolumes()())
+  shinyDirChoose(input, "dir", roots = roots, defaultRoot = "Home",
                  filetypes = c("", "txt"), session = session, allowDirCreate = FALSE)
-  dir <- reactive(input$dir)
   fnames <- NULL
   tsel <- reactive(!is.null(input$fileTable_rows_selected))
   row <- NULL
@@ -118,9 +118,9 @@ enface <- function(input, output, session) {
     fileTable(NULL)
   }) %>% bindEvent(is.na(patient()))
   observe({
-    if(!"path" %in% names(dir())) return()
-    path <- file.path(paste(unlist(dir()$path), collapse = .Platform$file.sep))
-    #path <- defaultPath #### DELETE EVENTUALLY
+    req("path" %in% names(input$dir))
+    path <- file.path(paste0(roots[names(roots) == input$dir$root],
+                             paste(unlist(input$dir$path), collapse = .Platform$file.sep)))
     table <- data.frame(fnames = list.files(path, pattern = "\\.txt$"))
     fnames <<- paste(path, table$fnames, sep = "/")
     names(table) <- c("File Name")
