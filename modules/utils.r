@@ -137,7 +137,7 @@ falsePositivePars <- function(locs, eye) {
   db <- 50
   # generate an invisible stimulus
   loc <- sample(1:nrow(locs), 1)
-  x <- ifelse(eye == "L", -locs$x[loc], locs$x[loc])
+  x <- locs$x[loc]
   y <- locs$y[loc]
   return(data.frame(loc = loc, x = x, y = y, db = db))
 }
@@ -154,7 +154,6 @@ falseNegativePars <- function(locs, res, eye) {
   db <- ifelse(res$db[idx] < 5, 0, res$db[idx] - 5)
   x <- res$x[idx]
   y <- res$y[idx]
-  if(eye == "L") locs$x <- -locs$x
   loc <- which(locs$x == x & locs$y == y)
   # generate a very visible stimulus
   return(data.frame(loc = loc, x = x, y = y, db = db))
