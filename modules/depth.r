@@ -465,12 +465,17 @@ depth <- function(input, output, session) {
     tp0 <<- tt <<- tp <<- 0
     tt0 <<- Sys.time()
     res <<- NULL
+    # change locs to left eye if required
+    ll <- locs()
+    if(!is.na(runParams()$eye) & runParams()$eye == "L") ll$x <- -ll$x
+    ll$th <- NA
+    ll$done <- FALSE
+    locs(ll)
   }
   updateLocations <- function(resReceived) {
     ll <- locs()
     x <- resReceived$x
     y <- resReceived$y
-    if(runParams()$eye == "L") x <- -x
     idx <- which(ll$x == x & ll$y == y)
     ll$level[idx] <- resReceived$level
     ll$th[idx] <- resReceived$th
@@ -499,7 +504,9 @@ depth <- function(input, output, session) {
     if(file.exists(fname)) datsave <- rbind(read.csv(file = fname, colClasses = "character"), datsave)
     # save test results for the patient and generate pdf
     write.csv(res, file = fnamelog, row.names = FALSE)
-    write.csv(locs()[,c("x", "y", "size", "guess", "th")], file = fnamelocs, row.names = FALSE)
+    locs <- locs()[,c("x", "y", "size", "guess", "th")]
+    if(dat$eye == "L") locs$x <- -locs$x
+    write.csv(locs, file = fnamelocs, row.names = FALSE)
     write.csv(datsave, file = fname, row.names = FALSE)
     savePDF(fnamePdf, dat, locs(), res)
   }

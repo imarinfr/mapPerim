@@ -13,6 +13,7 @@ initAlgorithmDepth <- function(subj, prior, resolution, extent, score, size, rmi
   locs$region <- locsRegions(locs, priorPaths$paths, subj$bscx, subj$bscy, resolution, extent, priorPaths$r)
   if(sum(locs$region) == 0) return(NULL)
   locs <- locs[locs$region > 0, c("x", "y")]
+  if(subj$eye == "L") locs$x <- -locs$x
   locs$size <- size
   locs$level <- NA
   locs$guess <- round(getMeanNormalSensitivity(locs, subj$age) + subj$gh, 1)
@@ -56,7 +57,6 @@ plotDepth <- function(locs, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
   bscy <- runParams$bs$y
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(locs)) {
-    if(eye == "L") locs$x <- -locs$x
     isna <- is.na(locs$seen)
     if(any(isna)) points(locs$x[isna], locs$y[isna], pch = 19, cex = cexSmall, col = "gray75")
     if(any(!isna)) {
