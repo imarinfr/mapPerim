@@ -6,6 +6,11 @@ disableDepthRunElements <- function()
 initAlgorithmDepth <- function(subj, prior, resolution, extent, score, size, rmin, rmax, xmin, xmax, ymin, ymax) {
   priorPaths <- priorScotomaPaths(subj, getPriorTestLocations(subj, prior), score)
   if(length(priorPaths$paths) == 0) return(NULL)
+  if(subj$eye == "L") {
+    xmin2 <- xmin
+    xmin <- -xmax
+    xmax <- -xmin2
+  }
   locs <- buildSpace(subj$bscx, subj$bscy, rmin, rmax, xmin, xmax, ymin, ymax, resolution)
   if(is.null(locs)) return(NULL)
   tiles <- lapply(1:nrow(locs), function(i)
@@ -55,6 +60,8 @@ plotDepth <- function(locs, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
   eye <- runParams$eye
   bscx <- runParams$bs$x
   bscy <- runParams$bs$y
+  if(is.na(xmin) || is.na(xmax) || is.na(ymin) || is.na(ymax) || xmin > xmax || ymin > ymax)
+    return(NULL)
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(locs)) {
     isna <- is.na(locs$seen)

@@ -530,7 +530,8 @@ segmentLocs <- function(region, type, npts, pts0, pts1, resolution, extent)
     return(locs)
   }))
 # select test locations from segments
-enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, offset, npts, resolution, extent) {
+enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, offset, npts, resolution, extent,
+                           rmin, rmax, xmin, xmax, ymin, ymax) {
   # for each scotoma
   locs <- do.call(rbind, lapply(1:length(paths), function(scotoma) {
     # gather locations on segments connecting the OCT scotoma to the papillomacular bundle
@@ -555,7 +556,12 @@ enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, offset, npts, re
     locs <- rbind(locsEnf, locsNas)
     locs$x <- round(locs$x, 1)
     locs$y <- round(locs$y, 1)
-    return(locs)
+    locs$r <- sqrt((locs$x - bscx)^2 + (locs$y - bscy)^2)
+    r <- sqrt(locs$x^2 + locs$y^2)
+    idx <- locs$r >= rmin & r <= rmax &
+           locs$x >= xmin & locs$x <= xmax &
+           locs$y >= ymin & locs$y <= ymax
+    return(locs[idx,])
   }))
   return(locs)
 }

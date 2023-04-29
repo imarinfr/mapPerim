@@ -463,11 +463,9 @@ enface <- function(input, output, session) {
       if(input$resolution < 0.2) updateNumericInput(session = session, "resolution", value = 0.2)
       if(input$extent < 0) updateNumericInput(session = session, "extent", value = 0)
       if(input$rmin < 1) updateNumericInput(session = session, "rmin", value = 1)
-      if(input$rmax < input$rmin + 4) updateNumericInput(session = session, "rmax", value = input$rmin + 4)
-      if(input$xmin > 0) updateNumericInput(session = session, "xmin", value = 0)
-      if(input$xmax < 0) updateNumericInput(session = session, "xmax", value = 0)
-      if(input$ymin > 0) updateNumericInput(session = session, "ymin", value = 0)
-      if(input$ymax < 0) updateNumericInput(session = session, "ymax", value = 0)
+      if(input$rmax < 0) updateNumericInput(session = session, "rmax", value = 0)
+      if(input$xmax - input$xmin < 0) updateNumericInput(session = session, "xmax", value = input$xmin)
+      if(input$ymax - input$ymin < 0) updateNumericInput(session = session, "ymax", value = input$ymin)
     })
     return(TRUE)
   }
@@ -475,13 +473,15 @@ enface <- function(input, output, session) {
     alg(initAlgorithmEnface(runParams(), patient()$age, fnames[input$fileTable_rows_selected], input$nreps, input$position,
                             input$offset, input$npts, input$ddb, input$resolution, input$extent, input$size,
                             input$rmin, input$rmax, input$xmin, input$xmax, input$ymin, input$ymax))
-    pars <- runParams()
-    pars$eye <- alg()$enfaceEye ### NEEDS CHECKING!!!
-    runParams(pars)
     if(is.null(alg())) {
       disableElements("enface")
       errorMessage("No test regions found")
-    } else if(opiInitialized()) enableElements("enface")
+    } else if(opiInitialized()) {
+      pars <- runParams()
+      pars$eye <- alg()$enfaceEye
+      runParams(pars)
+      enableElements("enface")
+    }
   }
   initRunVariables <- function() {
     resTrial(NA) # to force refresh

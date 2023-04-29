@@ -165,6 +165,8 @@ plotKinetic <- function(alg, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
   eye <- runParams$eye
   bscx <- runParams$bs$x
   bscy <- runParams$bs$y
+  if(is.na(xmin) || is.na(xmax) || is.na(ymin) || is.na(ymax) || xmin > xmax || ymin > ymax)
+    return(NULL)
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   if(!is.null(alg)) {
     for(scotoma in 1:length(alg$paths)) {

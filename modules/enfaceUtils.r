@@ -25,17 +25,18 @@ initAlgorithmEnface <- function(runParams, age, fname, nreps, position, offset, 
     return(owin(poly = locs[convexHull(locs, bscx, bscy),]))
   })
   if(length(alg$paths) == 0) return(NULL)
-  if(rmax <= rmin | xmax <= xmin | ymax <= ymin | resolution <= 0) return(NULL)
+  if(runParams$eye == "L") {
+    xmin2 <- xmin
+    xmin <- -xmax
+    xmax <- -xmin2
+  }
   alg$locs <- enfaceTestLocs(bscx, bscy, alg$enfaceLocs, alg$paths,
                              alg$refcx, alg$offset, alg$npts,
-                             alg$resolution, alg$extent)
+                             alg$resolution, alg$extent,
+                             rmin, rmax, xmin, xmax, ymin, ymax)
+  if(is.null(alg$locs) || nrow(alg$locs) == 0 || sum(alg$locs$region) == 0) return(NULL)
   alg$locs$stage <- TYPE[2]
   alg$locs$stage[alg$locs$segment %in% unique(alg$locs$segment[alg$locs$type == TYPE[3]])] <- TYPE[3]
-  alg$locs <- alg$locs[alg$locs$x^2 + alg$locs$y^2 <= rmax^2,]
-  alg$locs <- alg$locs[(alg$locs$x - bscx)^2 + (alg$locs$y - bscy)^2 > rmin^2,]
-  alg$locs <- alg$locs[alg$locs$x >= xmin & alg$locs$x <= xmax & alg$locs$y >= ymin & alg$locs$y <= ymax,]
-  if(is.null(alg$locs)) return(NULL)
-  if(sum(alg$locs$region) == 0) return(NULL)
   alg$locs$size <- size
   alg$locs$th <- round(getMeanNormalSensitivity(alg$locs, age) - ddb, 1)
   alg$locs$level <- 1
@@ -58,7 +59,7 @@ loadEnfaceLocs <- function(fname) {
 enfaceLocsPaths <- function(locs, bscx, bscy, rmax) {
   points <- ppp(locs$x, locs$y,
                 setminus.owin(owin(poly = circularHull(0, 0, rmax + OFFSET)),
-                              owin(poly = innerHull(bscx, bscy))))
+                              owin(poly = innerHull(bscx, bscy))), check = FALSE)
   if(max(locs$scotoma) == 0) return(NULL)
   paths <- lapply(1:max(locs$scotoma), function(scotoma)
     return(scotomaPaths(locs, bscx, bscy, scotoma)))
@@ -103,11 +104,13 @@ plotEnface <- function(alg, runParams, rmin, rmax, xmin, xmax, ymin, ymax) {
   eye <- runParams$eye
   bscx <- runParams$bs$x
   bscy <- runParams$bs$y
+  if(is.na(xmin) || is.na(xmax) || is.na(ymin) || is.na(ymax) || xmin > xmax || ymin > ymax)
+    return(NULL)
   templatePlot(eye, bscx, bscy, rmin, rmax, xmin, xmax, ymin, ymax)
   jxaxis <- rbind(data.frame(x = c(bscx, RMAX), y = c(bscy, bscy)),
                   pathMaker(list(phi0 = 180, sl = 0, rmax = RMAX), bscx, bscy)(seq(0, RMAX, by = RES)))
-  jxaxis <- jxaxis[jxaxis$x >= xmin & jxaxis$x <= xmax & jxaxis$x >= -rmax & jxaxis$x <= rmax,]
   if(eye == "L") jxaxis$x <- -jxaxis$x
+  jxaxis <- jxaxis[jxaxis$x >= xmin & jxaxis$x <= xmax & jxaxis$x >= -rmax & jxaxis$x <= rmax,]
   lines(jxaxis, lwd = 2, col = "black")
   if(!is.null(alg) && !is.null(alg$locs)) {
     for(region in unique(alg$locs$region)) {
