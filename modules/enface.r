@@ -211,13 +211,13 @@ enface <- function(input, output, session) {
       state <<- "read"
     } else if(state == "read"){ # read results
       if(getTrialResults()) {
-        if(alg()$stage == TYPE[2])
+        if(alg()$stage == TYPE[2] && any(alg()$locs$stage == TYPE[3])) {
           showModal(modalDialog(
             title = paste("Enface algorithm update"),
             "Results saved. 'Continue' to nasal step or 'Stop'?",
             footer = tagList(actionButton(ns("nasalOK"), "Continue"),
                              actionButton(ns("nasalCancel"), "Stop"))))
-        else {
+        } else {
           running <<- FALSE
           finished(TRUE)
         }

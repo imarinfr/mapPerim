@@ -554,6 +554,8 @@ enfaceTestLocs <- function(bscx, bscy, priorLocs, paths, refcx, offset, npts, re
     locsNas <- do.call(rbind, segmentLocs(scotoma, TYPE[3], NASALPTS, pts0, pts1, resolution, extent))
     locsNas$segment <- locsNas$segment + max(locsEnf$segment)
     locs <- rbind(locsEnf, locsNas)
+    locs$stage <- TYPE[2]
+    locs$stage[locs$segment %in% unique(locs$segment[locs$type == TYPE[3]])] <- TYPE[3]
     locs$x <- round(locs$x, 1)
     locs$y <- round(locs$y, 1)
     locs$r <- sqrt((locs$x - bscx)^2 + (locs$y - bscy)^2)

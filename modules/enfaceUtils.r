@@ -35,8 +35,6 @@ initAlgorithmEnface <- function(runParams, age, fname, nreps, position, offset, 
                              alg$resolution, alg$extent,
                              rmin, rmax, xmin, xmax, ymin, ymax)
   if(is.null(alg$locs) || nrow(alg$locs) == 0 || sum(alg$locs$region) == 0) return(NULL)
-  alg$locs$stage <- TYPE[2]
-  alg$locs$stage[alg$locs$segment %in% unique(alg$locs$segment[alg$locs$type == TYPE[3]])] <- TYPE[3]
   alg$locs$size <- size
   alg$locs$th <- round(getMeanNormalSensitivity(alg$locs, age) - ddb, 1)
   alg$locs$level <- 1
