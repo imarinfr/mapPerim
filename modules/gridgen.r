@@ -40,6 +40,7 @@ gridgen <- function(input, output, session) {
   ptsTable <- reactiveVal(NULL)
   gsel <- reactive(!is.null(input$griddb_rows_selected))
   selGridRow <- NULL
+  lastFilename <- ""
   gridTable <- datatable(buildGridTable(grids), selection = "single", rownames = FALSE,
                          options = list(pageLength = 5, lengthChange = FALSE)) %>%
     formatStyle(columns = 0, target = "row", lineHeight = "75%")
@@ -54,12 +55,11 @@ gridgen <- function(input, output, session) {
   ########
   # if selected grid has changed
   observe({
-    if(griddbChanged()) {
-      replaceData(gridTableProxy, buildGridTable(grids), rownames = FALSE)
-      griddbChanged(FALSE)
-      selectPage(gridTableProxy, ceiling(selGridRow / 5))
-      selectRows(gridTableProxy, selGridRow)
-    }
+    req(griddbChanged())
+    replaceData(gridTableProxy, buildGridTable(grids), rownames = FALSE)
+    griddbChanged(FALSE)
+    selectPage(gridTableProxy, ceiling(selGridRow / 5))
+    selectRows(gridTableProxy, selGridRow)
   }) %>% bindEvent(griddbChanged(), ignoreInit = TRUE)
   observe({
     if(locsChanged()) {
@@ -86,16 +86,16 @@ gridgen <- function(input, output, session) {
     }
   }) %>% bindEvent(gsel(), ignoreInit = TRUE)
   observe({
-    if(!is.null(selGridRow) && grids[[selGridRow]]$name != input$name) {
-      locsChanged(TRUE)
-      enable("save")
-      enable("cancel")
-      disable("create")
-      disable("load")
-    }
+    req(!is.null(selGridRow) && input$name != "" && grids[[selGridRow]]$name != input$name)
+    locsChanged(TRUE)
+    enable("save")
+    enable("cancel")
+    disable("create")
+    disable("load")
   }) %>% bindEvent(input$name)
   observe({
     if(input$gridpts$changes$event == "afterCreateRow") {
+      browser()
       r <- input$gridpts$changes$ind + 1
       ll <- locs()
       if(r <= nrow(ll))
@@ -111,6 +111,7 @@ gridgen <- function(input, output, session) {
       disable("load")
     }
     if(input$gridpts$changes$event == "afterRemoveRow") {
+      browser()
       r <- (input$gridpts$changes$ind + 1):(input$gridpts$changes$ind + input$gridpts$changes$ct)
       ll <- locs()
       ll <- ll[-r,]
@@ -123,8 +124,8 @@ gridgen <- function(input, output, session) {
       disable("create")
       disable("load")
     }
-    if(input$gridpts$changes$event == "afterChange" &
-       !is.null(input$gridpts$changes$changes)) {
+    if(input$gridpts$changes$event == "afterChange" & !is.null(input$gridpts$changes$changes)) {
+      browser()
       r <- input$gridpts$changes$changes[[1]][[1]] + 1
       c <- input$gridpts$changes$changes[[1]][[2]] + 1
       v <- input$gridpts$changes$changes[[1]][[4]]
@@ -185,17 +186,14 @@ gridgen <- function(input, output, session) {
   }) %>% bindEvent(input$load)
   observe({
     removeModal()
-    filename <- input$filename$datapath
     if(input$newcode == "" | input$newname == "")
       errorMessage("Please fill the new grid's code and name")
     else if(input$newcode %in% names(grids))
       errorMessage("There is grid with the same code, please change it")
-    else if(is.null(filename))
+    else if(is.null(input$filename$datapath) || input$filename$datapath == lastFilename)
       errorMessage("Please select a file")
-    else if(!file.exists(filename))
-      errorMessage(paste("File does not exists:", input$filename))
     else {
-      locs <- read.csv(filename)
+      locs <- read.csv(input$filename$datapath)
       if(ncol(locs) != 3)
         errorMessage("The file loaded must have three columns: x, y, and w")
       else {
@@ -205,6 +203,7 @@ gridgen <- function(input, output, session) {
         selGridRow <<- length(grids)
         save(grids, file = "config/grids.rda")
         griddbChanged(TRUE)
+        lastFilename <<- input$filename$datapath
       }
     }
   }) %>% bindEvent(input$loadok)
@@ -217,9 +216,9 @@ gridgen <- function(input, output, session) {
   }) %>% bindEvent(input$delete)
   observe({
     removeModal()
-    grids[length(grids)] <<- NULL
+    grids[input$griddb_rows_selected] <<- NULL
     save(grids, file = "config/grids.rda")
-    selGridRow <<- length(grids)
+    selGridRow <<- ifelse(input$griddb_rows_selected > length(grids), length(grids), input$griddb_rows_selected)
     griddbChanged(TRUE)
   }) %>% bindEvent(input$deleteok)
   observe({
