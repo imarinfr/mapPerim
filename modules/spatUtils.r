@@ -357,6 +357,7 @@ outerHull <- function(xy, bscx, bscy) {
 # sort anti-clockwise with respect to the mean of the cloud of points
 convexHull <- function(locs, bscx, bscy) {
   idxhull <- chull(locs)
+  if(sum(lm(y ~ x, data = locs)$residuals^2) < 1e-12) idxhull <- which(!duplicated(locs)) # if they form a straight line
   locs <- locs[idxhull,]
   idxhull <- idxhull[order(atan2(locs$x - mean(locs$x), locs$y - mean(locs$y)), decreasing = TRUE)]
   idxStart <- which.min((locs$x[idxhull] - bscx)^2 + (locs$y[idxhull] - bscy)^2)
