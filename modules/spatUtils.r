@@ -7,7 +7,7 @@ OFFSET <- 0.1
 MINFITPOINTS <- 3 # minimum number of fits to carry out the fit at least of phi0
 DPHI <- 10 # for default edge fit, the difference in phi0
 REFRAD  <- 6 # reference radius to check when there is a change of sign in the path fits
-JREGION <- c("sn", "in", "st", "it") # Superior, inferior, nasal, and temporal regions 
+JREGION <- c("st", "it", "sn", "in") # Superior, inferior, nasal, and temporal regions 
 TYPE <- c("ref", "oct", "nas", "seg") # type of test point for OCT confirmation perimetry
 ENFLEN <- 4 # segment length for reference enface test locations
 NASALPTS <- 2 # where to start the nasal test location
@@ -32,10 +32,10 @@ getRegion <- function(locs, bscx, bscy) {
   phi <- round(jpolar(locs, bscx, bscy)$phi, 1)
   if(any(abs(phi) > 180)) stop("Angles must be between -180 and 180")
   regions <- rep(NA, length(phi))
-  regions[phi >= 60] <- JREGION[1] # superior nasal
-  regions[phi <= -60] <- JREGION[2] # inferior nasal
-  regions[phi >-60 & phi < 60 & locs$y >= bscy] <- JREGION[3] # superior temporal
-  regions[phi >-60 & phi < 60 & locs$y < bscy] <- JREGION[4] # inferior temporal
+  regions[phi >= 60] <- JREGION[1] # superior temporal
+  regions[phi <= -60] <- JREGION[2] # inferior temporal
+  regions[phi >-60 & phi < 60 & locs$y >= bscy] <- JREGION[3] # superior nasal
+  regions[phi >-60 & phi < 60 & locs$y < bscy] <- JREGION[4] # inferior nasal
   return(regions)
 }
 # convert from Cartesian coordinates to polar coordinates
@@ -211,7 +211,7 @@ regionLimit <- function(phi0, sl, bscx, bscy) {
 jfit <- function(xy, bscx, bscy, type, midfit) {
   region <- getRegion(xy, bscx, bscy)[1] # all points should be on the same region
   rphi <- jpolar(xy, bscx, bscy)
-  if(region == JREGION[1]) { # superior nasal
+  if(region == JREGION[1]) { # superior temporal
     if(type == "mid") sllims <- c(0, Inf)
     if(type == "min") sllims <- c(0, midfit$sl)
     if(type == "max") sllims <- c(midfit$sl, Inf)
@@ -219,7 +219,7 @@ jfit <- function(xy, bscx, bscy, type, midfit) {
     if(type == "min") philims <- c(60, midfit$phi0)
     if(type == "max") philims <- c(midfit$phi0, 180)
   }
-  if(region == JREGION[2]) { # inferior nasal
+  if(region == JREGION[2]) { # inferior temporal
     if(type == "mid") sllims <- c(-Inf, 0)
     if(type == "min") sllims <- c(-Inf, midfit$sl)
     if(type == "max") sllims <- c(midfit$sl, 0)
@@ -227,13 +227,13 @@ jfit <- function(xy, bscx, bscy, type, midfit) {
     if(type == "min") philims <- c(-60, midfit$phi0)
     if(type == "max") philims <- c(midfit$phi0, -60)
   }
-  if(region == JREGION[3]) { # superior temporal
+  if(region == JREGION[3]) { # superior nasal
     sllims <- c(0, 0)
     if(type == "mid") philims <- c(0, 59.9)
     if(type == "min") philims <- c(0, midfit$phi0)
     if(type == "max") philims <- c(midfit$phi0, 59.9)
   }
-  if(region == JREGION[4]) { # inferior temporal
+  if(region == JREGION[4]) { # inferior nasal
     sllims <- c(0, 0)
     if(type == "mid") philims <- c(-59.9, 0)
     if(type == "min") philims <- c(-59.9, midfit$phi0)
@@ -268,19 +268,19 @@ jfit <- function(xy, bscx, bscy, type, midfit) {
 defaultFit <- function(xy, bscx, bscy, type, sl) {
   region <- getRegion(xy, bscx, bscy)[1] # all regions must be equal
   rphi <- jpolar(xy, bscx, bscy)
-  if(region == JREGION[1]) { # superior nasal
+  if(region == JREGION[1]) { # superior temporal
     sl <- 2
     philims <- c(60, 180)
   }
-  if(region == JREGION[2]) { # inferior nasal
+  if(region == JREGION[2]) { # inferior temporal
     sl <- -2
     philims <- c(-179.9, -60)
   }
-  if(region == JREGION[3]) { # superior temporal
+  if(region == JREGION[3]) { # superior nasal
     sl <- 0
     philims <- c(0, 59.9)
   }
-  if(region == JREGION[4]) { # inferior temporal
+  if(region == JREGION[4]) { # inferior nasal
     sl <- 0
     philims <- c(-59.9, 0)
   }
