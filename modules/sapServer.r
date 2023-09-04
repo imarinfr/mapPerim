@@ -27,7 +27,7 @@ server <- future({
     if(cmd == "opiInit") {
       res <- tryCatch(do.call(what = opiInitialize, args = pars), error = function(e) e$message)
       if(is.null(res) || is.null(res$err)) {
-        ShinyReceiver$push("OK", paste0("OPI server: OPI initialized for '", chooseOPI()[.OpiEnv$chooser], "'"))
+        ShinyReceiver$push("OK", paste0("OPI server: OPI initialized for '", selectedOpi(), "'"))
         res <- tryCatch(returnInitResults(res), error = function(e) e$message)
       } else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
@@ -59,7 +59,7 @@ server <- future({
       else
         locs <- grids[[pars$grid]]$locs
       res <- tryCatch({
-        setup <- testSetup(chooseOPI()[.OpiEnv$chooser], appParams, pars, locs)
+        setup <- testSetup(selectedOpi(), appParams, pars, locs)
         states <- setup$states
         settings <- setup$settings
         if(!is.null(settings))

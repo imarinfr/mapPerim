@@ -41,12 +41,12 @@ parseMessage <- function(msg, appParams) {
   }
   if(cmd == "opiClose") if(length(msg) != 1) return(NULL)
   if(cmd == "opiSetBackground") {
-    if(is.na(chooseOPI()[.OpiEnv$chooser])) return(NULL)
-    if(chooseOPI()[.OpiEnv$chooser] == "Compass" && length(msg) != 5)
+    if(is.null(selectedOpi())) return(NULL)
+    if(selectedOpi() == "Compass" && length(msg) != 5)
       return(NULL)
-    if(chooseOPI()[.OpiEnv$chooser] != "Compass" && length(msg) != 1)
+    if(selectedOpi() != "Compass" && length(msg) != 1)
       return(NULL)
-    pars <- opiBackgroundParams(chooseOPI()[.OpiEnv$chooser], msg)
+    pars <- opiBackgroundParams(selectedOpi(), msg)
   }
   # Blind-spot search
   if(cmd == "opiSearchBsInit") {
@@ -119,7 +119,7 @@ parseMessage <- function(msg, appParams) {
 }
 # send OPI initialization results to client
 returnInitResults <- function(res) {
-  if(chooseOPI()[.OpiEnv$chooser] == "Compass") {
+  if(selectedOpi() == "Compass") {
     prlx <- res$prl[1]
     prly <- res$prl[2]
     onhx <- res$onh[1]

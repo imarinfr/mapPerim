@@ -27,7 +27,7 @@ server <- future({
     if(cmd == "opiInit") {
       res <- tryCatch(do.call(what = opiInitialize, args = pars), error = function(e) e$message)
       if(is.null(res) || is.null(res$err)) {
-        ShinyReceiver$push("OK", paste0("OPI server: OPI initialized for '", chooseOPI()[.OpiEnv$chooser], "'"))
+        ShinyReceiver$push("OK", paste0("OPI server: OPI initialized for '", selectedOpi(), "'"))
         res <- tryCatch(returnInitResults(res), error = function(e) e$message)
       } else
         ShinyReceiver$push("ERR", paste("OPI server:", res))
@@ -57,7 +57,7 @@ server <- future({
       while(ShinySender$empty()) Sys.sleep(0.1)
       locs <- receiveDepthLocs(ShinySender$pop()$message)
       if(!is.null(locs)) {
-        setup <- depthSetup(chooseOPI()[.OpiEnv$chooser], appParams, pars, locs)
+        setup <- depthSetup(selectedOpi(), appParams, pars, locs)
         states <- setup$states
         settings <- setup$settings
         if(!is.null(settings))
