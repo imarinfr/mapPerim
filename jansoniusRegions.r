@@ -1,3 +1,5 @@
+library(spatstat.geom)
+
 source("modules/utils.r")
 source("modules/spatUtils.r")
 
