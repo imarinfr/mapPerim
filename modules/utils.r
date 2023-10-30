@@ -162,8 +162,14 @@ falseNegativePars <- function(locs, res, eye) {
 # Routines for server-client communication
 ##########################################
 parseInitResults <- function(patient, received) {
+  ncol <- nrow <- 1920
   prl <- data.frame(x = as.numeric(received[1]), y = as.numeric(received[2]))
   onh <- data.frame(x = as.numeric(received[3]), y = as.numeric(received[4]))
+  len <- as.numeric(received[5])
+  if(len > 0) {
+    img <- as.cimg(as.numeric(received[6:length(received)]), x = nrow, y = ncol, cc = 3)
+    save.image(img, "image.png")
+  }
   eye <- ifelse(onh$x >= 0, "R", "L")
   if(eye == "R") {
     bs <- data.frame(x = patient$odbscx, y = patient$odbscy)

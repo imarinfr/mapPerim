@@ -95,8 +95,8 @@ heightStep <- function(states, settings) {
   onset <- format(Sys.time(), "%H:%M:%OS3")
   sr <- height.step(states, settings)
   # wait times
-  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
-  else Sys.sleep(500 / 1000) # TODO
+  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000)
+  else Sys.sleep(500 / 1000)
   # Once all 8 points have been presented, select the 4 more likely to not have damage
   if(length(sr$state$responses) == 8) {
     newLocs <- sr$settings$locs[order(sr$settings$locs$th, decreasing = TRUE),]
@@ -135,8 +135,8 @@ circleStep <- function(states, settings) {
   if(circle.stop(sr$state))
     settings$unfinished <- settings$unfinished[-which(settings$unfinished == loc)]
   # wait times
-  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
-  else Sys.sleep(500 / 1000) # TODO
+  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000)
+  else Sys.sleep(500 / 1000)
   return(list(states = states, # updated state
               settings = settings,
               res = list(x = sr$state$x, y = sr$state$y, seen = sr$resp$seen, time = sr$resp$time,

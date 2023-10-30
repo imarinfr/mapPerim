@@ -124,8 +124,12 @@ returnInitResults <- function(res) {
     prly <- res$prl[2]
     onhx <- res$onh[1]
     onhy <- res$onh[2]
-  } else prlx <- prly <- onhx <- onhy <- 0
-  ShinyReceiver$push(title = "INITRES", message = paste(prlx, prly, onhx, onhy))
+    image <- res$image
+  } else {
+    prlx <- prly <- onhx <- onhy <- 0
+    image <- NULL
+  }
+  ShinyReceiver$push(title = "INITRES", message = paste(prlx, prly, onhx, onhy, length(image), image))
 }
 # OPI initialize parameters
 opiInitParams <- function(msg, appParams) {

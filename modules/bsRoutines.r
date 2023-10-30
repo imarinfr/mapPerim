@@ -29,8 +29,8 @@ searchBsStep <- function(state) {
   onset <- format(Sys.time(), "%H:%M:%OS3")
   sr <- performSearchBsStep(state)
   # wait times
-  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
-  else Sys.sleep(500 / 1000) # TODO
+  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000)
+  else Sys.sleep(500 / 1000)
   return(list(state = sr$state, # updated state
               res = list(x = sr$x, y = sr$y, seen = sr$resp$seen, time = sr$resp$time, done = sr$state$done,
                          trackEvents = ifelse(sr$state$machine == "Compass", sr$resp$num_track_events, NA),
@@ -139,8 +139,8 @@ testBsStep <- function(state) {
   onset <- format(Sys.time(), "%H:%M:%OS3")
   sr <- tryCatch(performTestBsStep(state), error = function(e) NULL)
   # wait times
-  if(tail(sr$state$seen, 1)) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
-  else Sys.sleep(500 / 1000) # TODO
+  if(tail(sr$state$seen, 1)) Sys.sleep(runif(1, 500, 1000) / 1000)
+  else Sys.sleep(500 / 1000)
   return(list(state = sr$state, # updated state
               res = list(x = sr$state$x, y = sr$state$y,
                          seen = tail(sr$state$seen, 1), time = sr$resp$time, done = sr$state$done,

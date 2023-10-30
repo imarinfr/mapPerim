@@ -74,8 +74,8 @@ mapStep <- function(states, settings) {
   if(map.stop(sr$state))
     settings$unfinished <- settings$unfinished[-which(settings$unfinished == loc)]
   # wait times
-  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000) # TODO
-  else Sys.sleep(500 / 1000) # TODO
+  if(sr$resp$seen) Sys.sleep(runif(1, 500, 1000) / 1000)
+  else Sys.sleep(500 / 1000)
   return(list(states = states, # updated state
               settings = settings,
               res = list(x = sr$state$x, y = sr$state$y, seen = sr$resp$seen, time = sr$resp$time,
