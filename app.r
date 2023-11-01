@@ -14,7 +14,6 @@ library(promises)
 library(deldir)
 library(spatstat.geom)
 library(visualFields)
-library(jpeg) ## TODO ???
 # prepare to run processes in parallel
 plan(multisession, split = TRUE)
 # remove all threads at the end of all things
