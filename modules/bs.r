@@ -155,7 +155,7 @@ bs <- function(input, output, session) {
     if(msgtxt$title == "OK") {
       while(ShinyReceiver$empty()) Sys.sleep(0.1)
       received <- strsplit(ShinyReceiver$pop()$message, split = " ")[[1]]
-      if(length(received) >= 5)
+      if(length(received) >= 4)
         runParams(parseInitResults(patient(), received))
       else msg(errortxt("Wrong number of parameters received"))
       initRunVariables()
