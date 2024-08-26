@@ -488,7 +488,6 @@ map <- function(input, output, session) {
     aa <- alg()
     x <- resReceived$x
     y <- resReceived$y
-    if(runParams()$eye == "L") x <- -x
     idx <- which(aa$locs$x == x & aa$locs$y == y)
     if(length(idx) == 0) warning("error: rounding problem")
     aa$locs$level[idx] <- resReceived$level

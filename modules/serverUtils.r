@@ -126,7 +126,9 @@ returnInitResults <- function(res) {
     onhy <- res$onh[2]
     image <- paste(res$image, collapse = " ")
   } else {
-    prlx <- prly <- onhx <- onhy <- 0
+    prlx <- prly <- 0
+    onhx <- 15
+    onhy <- -3
     image <- ""
   }
   ShinyReceiver$push(title = "INITRES", message = paste(prlx, prly, onhx, onhy, image))

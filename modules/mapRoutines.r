@@ -66,7 +66,7 @@ mapStep <- function(states, settings) {
     sr$resp$time <- round(runif(1, 300, settings$respWin))
   # patch: simulation for testing the algorithm
   if(settings$machine == "SimHenson")
-    if(simulatedDamage(sr$state$x, sr$state$y)) {
+    if(simulatedDamage(ifelse(settings$eye == "R", sr$state$x, -sr$state$x), sr$state$y)) {
       sr$resp$seen <- FALSE
       sr$state$responses[length(sr$state$responses)] <- FALSE
     }
