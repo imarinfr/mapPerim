@@ -508,7 +508,8 @@ map <- function(input, output, session) {
     aa$paths <- lapply(unique(locs$scotoma[locs$scotoma > 0]), function(scotoma)
       scotomaPaths(locs, aa$subj$bscx, aa$subj$bscy, scotoma))
     # project the paths
-    locs$region <- locsRegions(locs, aa$paths, aa$subj$bscx, aa$subj$bscy, aa$resolution, aa$extent, aa$r)
+    region <- locsRegions(locs, aa$paths, aa$subj$bscx, aa$subj$bscy, aa$resolution, aa$extent, aa$r)
+    locs$region[locs$region == 0 & region > 0] <- region[locs$region == 0 & region > 0]
     # select locations inside the projected scotoma
     locs$stage[locs$region > 0 & locs$stage == 0] <- stage
     idx <- which(locs$stage == stage)
