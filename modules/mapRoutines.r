@@ -32,7 +32,7 @@ mapSetup <- function(appParams, pars, locs) {
     return(ff)
   }
   states <- initStates(pars$eye, pars$nreps, locs, makeStimHelper)
-  settings <- initSettings(appParams, pars, locs)
+  settings <- initSettings(appParams, pars)
   return(list(states = states, settings = settings))
 }
 # init states for mapping perimetry
@@ -45,7 +45,7 @@ initStates <- function(eye, nreps, locs, makeStimHelper) {
   return(states)
 }
 # init settings for mapping perimetry
-initSettings <- function(appParams, pars, locs) {
+initSettings <- function(appParams, pars) {
   settings <- pars
   settings$machine <- appParams$machine
   settings$respWin <- appParams$respWin
@@ -78,8 +78,9 @@ mapStep <- function(states, settings) {
   else Sys.sleep(500 / 1000)
   return(list(states = states, # updated state
               settings = settings,
-              res = list(x = sr$state$x, y = sr$state$y, seen = sr$resp$seen, time = sr$resp$time,
-                         level = map.final(sr$state), th = sr$state$level, done = map.stop(sr$state),
+              res = list(x = ifelse(settings$eye == "R", sr$state$x, -sr$state$x), y = sr$state$y,
+                         seen = sr$resp$seen, time = sr$resp$time, level = map.final(sr$state),
+                         th = sr$state$level, done = map.stop(sr$state),
                          trackEvents = ifelse(settings$machine == "Compass", sr$resp$num_track_events, NA),
                          motorFails = ifelse(settings$machine == "Compass", sr$resp$num_motor_fails, NA),
                          pupild = ifelse(settings$machine == "Compass", sr$resp$pupil_diam, NA),
