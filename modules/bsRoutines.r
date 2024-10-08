@@ -163,8 +163,8 @@ returnBsResults <- function(res)
                                      res$trackEvents, res$motorFails, res$pupild, res$onset))
 # simulation for testing with SimHenson
 simulateBlindSpot <- function(x, y) {
-  cx <- 12
-  cy  <- -1
+  cx <- 15
+  cy  <- -2
   rx <- 3
   ry <- 4
   return((x - cx)^2 / rx^2 + (y - cy)^2 / ry^2 > 1)

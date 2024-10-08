@@ -18,6 +18,7 @@ library(visualFields)
 plan(multisession, split = TRUE)
 # remove all threads at the end of all things
 onStop(function() plan(sequential))
+options(future.globals.maxSize = 1000 * 1024^2)
 
 source("modules/settings.r", local = TRUE)
 source("modules/utils.r", local = TRUE)
